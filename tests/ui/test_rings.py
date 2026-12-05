@@ -134,3 +134,14 @@ def test_ring_layers_do_not_depend_on_the_phase():
     a = pygame.surfarray.array_alpha(frames.get(PlanetType.SATURN, 0.0))
     b = pygame.surfarray.array_alpha(frames.get(PlanetType.SATURN, 0.5))
     assert np.array_equal(a, b)
+
+
+@pytest.mark.parametrize("orientation", [{}, {"tilt_deg": 45.0, "elevation_deg": 23.58}])
+def test_rings_are_centred_on_the_sphere_in_an_odd_cell(orientation):  # feature 004, R-02
+    # In an odd cell the sphere's centre is cell // 2 from the corner (half a pixel off the middle);
+    # the rings must share it, so their outline is symmetric under a half turn about that point.
+    cell, diameter = 65, 58
+    back, front = ring_layers(strip(), cell, diameter, VIEW, **orientation)
+    alpha = back[..., 3].astype(int) + front[..., 3]
+    block = alpha[: 2 * (cell // 2), : 2 * (cell // 2)]
+    assert np.array_equal(block, np.rot90(block, 2))

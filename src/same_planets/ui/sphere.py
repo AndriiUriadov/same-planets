@@ -3,7 +3,8 @@
 Per diameter the lookup tables are built once: for each pixel of the disc the texture row,
 the base texture column, the Lambert shading and the anti-aliased edge alpha. A frame for a
 rotation phase only shifts the texture columns, so the outline and the lighting cannot move
-(FR-025, FR-030). The rotation axis is vertical on screen; the view is slightly from above
+(FR-025, FR-030). The rotation axis is vertical on screen unless a tilt is given (feature 004:
+Saturn's axis and rings are turned in the screen plane); the view is slightly from above
 (FR-043). NumPy only, no pygame.
 """
 
@@ -38,8 +39,18 @@ class SphereMaps:
     """Lookup tables for one diameter and one texture size."""
 
     def __init__(
-        self, diameter: int, tex_h: int, tex_w: int, view: ViewConfig = _DEFAULT_VIEW
+        self,
+        diameter: int,
+        tex_h: int,
+        tex_w: int,
+        view: ViewConfig = _DEFAULT_VIEW,
+        tilt_deg: float = 0.0,
+        elevation_deg: float | None = None,
     ) -> None:
+        """``tilt_deg`` turns the body (axis and surface) counter-clockwise in the screen plane;
+        ``elevation_deg`` is how far from above the body is seen (default: the view's angle).
+        Lighting and outline use the untilted screen normal, so neither depends on them.
+        """
         self.diameter = d = diameter
         self.tex_h, self.tex_w = tex_h, tex_w
         radius = d / 2
@@ -56,10 +67,13 @@ class SphereMaps:
         yv *= scale
         zv = np.sqrt(np.clip(1.0 - xv * xv - yv * yv, 0.0, 1.0))
 
-        elevation = math.radians(view.view_elevation_deg)
-        px = xv
-        py = yv * math.cos(elevation) + zv * math.sin(elevation)
-        pz = -yv * math.sin(elevation) + zv * math.cos(elevation)
+        xr, yr = _untilt(xv, yv, tilt_deg)  # into the frame of the (possibly tilted) body
+        elevation = math.radians(
+            view.view_elevation_deg if elevation_deg is None else elevation_deg
+        )
+        px = xr
+        py = yr * math.cos(elevation) + zv * math.sin(elevation)
+        pz = -yr * math.sin(elevation) + zv * math.cos(elevation)
         lat = np.arcsin(np.clip(py, -1.0, 1.0))
         lon = np.arctan2(px, pz)
         rowf = np.clip((0.5 - lat / math.pi) * tex_h - 0.5, 0.0, tex_h - 1.0)
@@ -106,12 +120,22 @@ class SphereMaps:
         return out.reshape(self.diameter, self.diameter, 4)
 
 
+def _untilt(x: np.ndarray, y: np.ndarray, tilt_deg: float) -> tuple[np.ndarray, np.ndarray]:
+    """Screen coordinates turned by ``-tilt_deg``: the frame of a body tilted by ``tilt_deg``."""
+    if tilt_deg == 0.0:
+        return x, y
+    t = math.radians(tilt_deg)
+    return x * math.cos(t) + y * math.sin(t), -x * math.sin(t) + y * math.cos(t)
+
+
 def ring_layers(
     ring: np.ndarray,
     cell: int,
     diameter: int,
     view: ViewConfig = _DEFAULT_VIEW,
     supersample: int = 4,
+    tilt_deg: float = 0.0,
+    elevation_deg: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Saturn's rings as two cell-sized RGBA layers (research R-05).
 
@@ -119,14 +143,19 @@ def ring_layers(
     half) after it. A ring point at the near half is always in front of the sphere surface
     because the rings lie outside the sphere, so splitting by depth sign is exact. The rings
     are rotationally symmetric, so the layers do not depend on the rotation phase.
-    ``ring`` is the strip from the inner (x = 0) to the outer edge, RGBA.
+    ``ring`` is the strip from the inner (x = 0) to the outer edge, RGBA. The centre is
+    ``cell // 2`` from the corner — where the sphere's centre is in Saturn's frame, also in an odd
+    cell. ``tilt_deg`` and ``elevation_deg`` orient the rings like the body (see ``SphereMaps``).
     """
     radius = diameter / 2
     n = cell * supersample
-    centres = (np.arange(n) + 0.5) / supersample - cell / 2
-    x = np.broadcast_to(centres[None, :] / radius, (n, n))
-    y = np.broadcast_to(-centres[:, None] / radius, (n, n))  # y up
-    elevation = math.radians(view.view_elevation_deg)
+    centres = (np.arange(n) + 0.5) / supersample - cell // 2
+    x, y = _untilt(
+        np.broadcast_to(centres[None, :] / radius, (n, n)),
+        np.broadcast_to(-centres[:, None] / radius, (n, n)),  # y up
+        tilt_deg,
+    )
+    elevation = math.radians(view.view_elevation_deg if elevation_deg is None else elevation_deg)
     sin_e, cos_e = math.sin(elevation), math.cos(elevation)
     r = np.sqrt(x * x + (y / sin_e) ** 2)  # radius in the ring plane
     depth = -y * cos_e / sin_e  # > 0: nearer to the viewer than the planet's centre

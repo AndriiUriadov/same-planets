@@ -105,3 +105,91 @@ def test_prefilter_shrinks_large_textures_to_power_of_two():
     assert small.shape[0] * 2 == small.shape[1]
     assert prefilter(texture, 400).shape == texture.shape  # large spheres keep full detail
     assert abs(small.mean() - texture.mean()) < 1.0  # box filter keeps brightness
+
+
+# ---------------------------------------------------------------- tilted orientation (feature 004)
+
+SATURN = {"tilt_deg": 45.0, "elevation_deg": 23.58}  # 23.58 deg = asin(0.4)
+
+
+def tilted(diameter=64, **orientation):
+    return SphereMaps(diameter, TEX_H, TEX_W, VIEW, **orientation)
+
+
+@pytest.mark.parametrize("bilinear", [False, True])
+def test_default_orientation_is_the_previous_one(bilinear):
+    texture = np.random.default_rng(5).integers(0, 256, (TEX_H, TEX_W, 3), dtype=np.uint8)
+    plain = maps(64)
+    explicit = tilted(64, tilt_deg=0.0, elevation_deg=VIEW.view_elevation_deg)
+    for phase in (0.0, 0.13, 0.5):
+        assert np.array_equal(
+            plain.frame(texture, phase, bilinear), explicit.frame(texture, phase, bilinear)
+        )
+
+
+def test_tilt_keeps_the_outline():  # FR-007, SC-005
+    assert np.array_equal(tilted(64, **SATURN).alpha, maps(64).alpha)
+
+
+def test_tilt_keeps_the_lighting():  # FR-009: light stays upper left, not turned with the planet
+    texture = np.full((TEX_H, TEX_W, 3), 200, dtype=np.uint8)
+    plain, tilt = maps(64), tilted(64, **SATURN)
+    assert np.array_equal(plain.frame(texture, 0.0, False), tilt.frame(texture, 0.3, False))
+    difference = plain.frame(texture, 0.0, True).astype(int) - tilt.frame(texture, 0.3, True)
+    assert np.abs(difference).max() <= 1  # bilinear: rounding only
+
+
+def albedo(m, texture):
+    """The texture as seen on the disc, lighting divided out; NaN near and outside the limb.
+
+    The whole disc is used (the ambient light keeps the far side above zero), so the curvature of
+    the latitude circles cancels out on both sides of the axis.
+    """
+    white = m.frame(np.full_like(texture, 255), 0.0, False)[..., 0].astype(float)
+    seen = m.frame(texture, 0.0, False)[..., 0].astype(float)
+    centres = np.arange(m.diameter) + 0.5 - m.diameter / 2
+    inner = np.hypot(centres[None, :], centres[:, None]) < 0.9 * m.diameter / 2
+    return np.where(inner & (white > 0), seen / np.maximum(white, 1), np.nan)
+
+
+def band_direction_deg(image):
+    """Dominant direction of bands in an image (y up), from the structure tensor, in [0, 180)."""
+    gx = image[1:-1, 2:] - image[1:-1, :-2]
+    gy = -(image[2:, 1:-1] - image[:-2, 1:-1])  # rows grow downward; y grows upward
+    ok = ~(np.isnan(gx) | np.isnan(gy))
+    gx, gy = gx[ok], gy[ok]
+    jxx, jyy, jxy = (gx * gx).sum(), (gy * gy).sum(), (gx * gy).sum()
+    gradient = 0.5 * np.degrees(np.arctan2(2 * jxy, jxx - jyy))
+    return (gradient + 90.0) % 180.0
+
+
+@pytest.mark.parametrize(
+    ("orientation", "expected"),
+    [({}, 0.0), (SATURN, 45.0)],
+)
+def test_latitude_bands_follow_the_tilt(orientation, expected):  # FR-002, SC-004
+    rows = np.where((np.arange(TEX_H) // 8) % 2 == 0, 0, 255).astype(np.uint8)
+    texture = np.repeat(rows[:, None, None], TEX_W, axis=1).repeat(3, axis=2)
+    angle = band_direction_deg(albedo(tilted(92, **orientation), texture))
+    assert min(abs(angle - expected), 180 - abs(angle - expected)) <= 5.0
+
+
+def polar_cap_texture():
+    texture = np.full((TEX_H, TEX_W, 3), 120, dtype=np.uint8)
+    cap = (90.0 - (np.arange(TEX_H) + 0.5) / TEX_H * 180.0) > 80.0
+    texture[cap] = (255, 0, 0)
+    return texture
+
+
+def red_centre(frame):
+    """Centre of the red pixels relative to the sphere centre, x right and y up, in pixels."""
+    rgb = frame[..., :3].astype(int)
+    red = (rgb[..., 0] > 2 * rgb[..., 1] + 20) & (frame[..., 3] == 255)
+    rows, cols = np.nonzero(red)
+    half = frame.shape[0] / 2
+    return cols.mean() + 0.5 - half, half - (rows.mean() + 0.5)
+
+
+def test_north_pole_is_upper_left():  # FR-002
+    x, y = red_centre(tilted(92, **SATURN).frame(polar_cap_texture(), 0.0, False))
+    assert abs(np.degrees(np.arctan2(y, x)) - 135.0) <= 5.0
