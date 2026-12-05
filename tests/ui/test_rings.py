@@ -1,6 +1,6 @@
-"""Saturn's rings: clipped at the cell, correct overlap with the sphere, seen as an ellipse
-(FR-022, FR-023, FR-043; feature 003: FR-003 - FR-005 — the sphere fills 0.92 of the cell and the
-rings are cut off by the cell's sides)."""
+"""Saturn's rings: tilted with the axis, inside the cell, correct overlap with the sphere
+(FR-022, FR-023, FR-043; feature 003: FR-003 - FR-005; feature 004: FR-001, FR-003 - FR-006 —
+the rings rise at 45 degrees from left to right, open 0.4, and fit the cell entirely)."""
 
 import math
 
@@ -10,15 +10,16 @@ import pytest
 
 from same_planets.config import QualityProfile, ViewConfig
 from same_planets.core.types import PlanetType
-from same_planets.ui.frames import FrameCache
+from same_planets.ui.frames import FrameCache, body_orientation
 from same_planets.ui.sphere import ring_layers
 
 VIEW = ViewConfig()
 CELL = 100
 DIAMETER = 92  # 0.92 of the cell
 R = DIAMETER / 2
-SIN_E = math.sin(math.radians(VIEW.view_elevation_deg))
-RING_INNER, RING_OUTER = 1.05, 1.35  # feature 003, FR-005: in sphere radii
+TILT, OPENNESS = 45.0, 0.4  # feature 004: FR-001, FR-003
+RING_INNER, RING_OUTER = 1.05, 1.35  # feature 003 and 004: FR-006, in sphere radii
+ELEVATION = math.degrees(math.asin(OPENNESS))  # how far from above Saturn is seen
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -35,105 +36,102 @@ def strip():
     return ring
 
 
-def layers():
-    return ring_layers(strip(), CELL, DIAMETER, VIEW)
+def layers(cell=CELL, diameter=DIAMETER):
+    tilt, elevation = body_orientation(PlanetType.SATURN, VIEW)
+    return ring_layers(strip(), cell, diameter, VIEW, tilt_deg=tilt, elevation_deg=elevation)
 
 
-def nonzero_extent(alpha):
-    cols = np.nonzero(alpha.max(axis=0))[0]
-    rows = np.nonzero(alpha.max(axis=1))[0]
-    return cols[0], cols[-1], rows[0], rows[-1]
+def coordinates():
+    """Pixel-centre offsets from the sphere centre in pixels: screen (x right, y up) and turned
+    into Saturn's frame (xr along the rings' major axis, yr across it)."""
+    c = np.arange(CELL) + 0.5 - CELL // 2
+    x = np.broadcast_to(c[None, :], (CELL, CELL))
+    y = np.broadcast_to(-c[:, None], (CELL, CELL))
+    t = math.radians(TILT)
+    return x, y, x * math.cos(t) + y * math.sin(t), -x * math.sin(t) + y * math.cos(t)
 
 
-def offsets():
-    """Pixel-centre offsets from the cell centre in sphere radii: x right, y up; shape (CELL,)."""
-    centres = np.arange(CELL) + 0.5 - CELL / 2
-    return centres / R, -centres / R
+def principal_axes(alpha):
+    """Angle of the major axis (degrees, y up, in [0, 180)) and minor / major axis ratio."""
+    x, y, _, _ = coordinates()
+    w = alpha.astype(float)
+    mx, my = (w * x).sum() / w.sum(), (w * y).sum() / w.sum()
+    dx, dy = x - mx, y - my
+    cov = np.array(
+        [[(w * dx * dx).sum(), (w * dx * dy).sum()], [(w * dx * dy).sum(), (w * dy * dy).sum()]]
+    )
+    values, vectors = np.linalg.eigh(cov)
+    major = vectors[:, 1]
+    angle = math.degrees(math.atan2(major[1], major[0])) % 180.0
+    return angle, math.sqrt(values[0] / values[1])
 
 
-def test_layers_are_cell_sized_and_clipped_at_the_sides():  # FR-003
-    for layer in layers():
-        assert layer.shape == (CELL, CELL, 4)
-    alpha = np.maximum(layers()[0][..., 3], layers()[1][..., 3])
-    assert alpha[0, :].max() == alpha[-1, :].max() == 0  # top and bottom stay inside the cell
-    assert max(alpha[:, 0].max(), alpha[:, -1].max()) > 0  # the sides are cut off by the cell
+def test_saturn_orientation_values():
+    assert VIEW.saturn_tilt_deg == TILT
+    assert VIEW.saturn_ring_openness == OPENNESS
+    assert (VIEW.ring_inner, VIEW.ring_outer) == (RING_INNER, RING_OUTER)
+    tilt, elevation = body_orientation(PlanetType.SATURN, VIEW)
+    assert tilt == TILT and abs(elevation - ELEVATION) < 1e-9
 
 
-def test_back_layer_is_the_far_half_and_front_layer_the_near_half():  # FR-004
+def test_layers_are_cell_sized_and_inside_the_cell():  # FR-005: nothing is cut off
     back, front = layers()
-    centre = CELL // 2
-    back_rows = np.nonzero(back[..., 3].max(axis=1))[0]
-    front_rows = np.nonzero(front[..., 3].max(axis=1))[0]
-    assert back_rows.max() <= centre  # far half: above the centre on screen
-    assert front_rows.min() >= centre - 1  # near half: below the centre on screen
+    assert back.shape == front.shape == (CELL, CELL, 4)
+    alpha = np.maximum(back[..., 3], front[..., 3])
+    assert alpha[0, :].max() == alpha[-1, :].max() == 0
+    assert alpha[:, 0].max() == alpha[:, -1].max() == 0
+
+
+def test_major_axis_rises_at_45_degrees():  # FR-001, SC-001
+    back, front = layers()
+    angle, _ = principal_axes(np.maximum(back[..., 3], front[..., 3]))
+    assert abs(angle - TILT) <= 2.0
+
+
+def test_rings_are_open_as_on_the_reference():  # FR-003, SC-002
+    back, front = layers()
+    _, ratio = principal_axes(np.maximum(back[..., 3], front[..., 3]))
+    assert abs(ratio - OPENNESS) <= 0.04
+
+
+def test_front_layer_is_the_near_half_and_back_layer_the_far_half():  # FR-004
+    back, front = layers()
+    _, _, _, yr = coordinates()
+    assert yr[front[..., 3] > 128].max() <= 0.5  # near half: lower right of the major axis
+    assert yr[back[..., 3] > 128].min() >= -0.5  # far half: upper left of it
 
 
 def test_front_layer_only_where_ring_is_nearer_than_the_sphere():  # FR-004
     _, front = layers()
-    e = math.radians(VIEW.view_elevation_deg)
-    for row, col in zip(*np.nonzero(front[..., 3] > 128), strict=True):
-        x = (col + 0.5 - CELL / 2) / R
-        y = -(row + 0.5 - CELL / 2) / R
-        if x * x + y * y >= 1:
+    x, y, _, yr = coordinates()
+    e = math.radians(ELEVATION)
+    opaque = front[..., 3] > 128
+    for px, py, pyr in zip(x[opaque] / R, y[opaque] / R, yr[opaque] / R, strict=True):
+        if px * px + py * py >= 1:
             continue  # outside the disc: nothing to hide behind
-        sphere_depth = math.sqrt(1 - x * x - y * y)
-        ring_depth = -y * math.cos(e) / math.sin(e)
+        sphere_depth = math.sqrt(1 - px * px - py * py)
+        ring_depth = -pyr * math.cos(e) / math.sin(e)
         assert ring_depth > sphere_depth
 
 
-def test_rings_look_like_an_ellipse_not_a_line():  # FR-005
-    back, front = layers()
-    alpha = np.maximum(back[..., 3], front[..., 3])
-    left, right, top, bottom = nonzero_extent(alpha)
-    height = bottom - top + 1
-    expected = 2 * RING_OUTER * R * SIN_E  # full height of the ellipse
-    assert abs(height - expected) <= 0.10 * expected
-    assert right - left + 1 == CELL  # clipped by the cell, so as wide as the cell
-
-
-def test_ring_radii_on_the_centre_column():  # FR-005: rings from 1.05 to 1.35 sphere radii
-    assert (VIEW.ring_inner, VIEW.ring_outer) == (RING_INNER, RING_OUTER)
+def test_ring_radii_along_the_minor_axis():  # FR-006: rings from 1.05 to 1.35 sphere radii
     _, front = layers()
-    rows = np.nonzero(front[:, CELL // 2, 3] > 128)[0]
-    top_edge = rows[0] - CELL / 2  # below the centre, in pixels
-    bottom_edge = rows[-1] + 1 - CELL / 2
-    assert abs(top_edge - RING_INNER * R * SIN_E) <= 1
-    assert abs(bottom_edge - RING_OUTER * R * SIN_E) <= 1
+    centre = CELL // 2
+    distances = [
+        (i + 0.5 - centre) * math.sqrt(2) for i in range(centre, CELL) if front[i, i, 3] > 128
+    ]  # the diagonal to the lower right is the minor axis on the near side
+    assert abs(min(distances) - RING_INNER * R * OPENNESS) <= 1.5
+    assert abs(max(distances) - RING_OUTER * R * OPENNESS) <= 1.5
 
 
-def test_ring_band_is_visible():  # FR-005: crosses the sphere, edges remain in the cell
+def test_ring_band_is_visible():  # FR-005: crosses the sphere, both ends show beside it
     _, front = layers()
-    x, y = offsets()
-    disc = x[None, :] ** 2 + y[:, None] ** 2 < 1
+    x, y, xr, _ = coordinates()
+    disc = (x / R) ** 2 + (y / R) ** 2 < 1
     opaque = front[..., 3] > 128
     assert (opaque & disc).sum() >= 50
-    left = np.broadcast_to(x[None, :] < 0, disc.shape)
-    assert (opaque & ~disc & left).sum() >= 5
-    assert (opaque & ~disc & ~left).sum() >= 5
-
-
-def test_saturn_frame_keeps_the_common_sphere_diameter():  # FR-002, SC-003
-    rng = np.random.default_rng(2)
-    textures = {kind: rng.integers(0, 256, (64, 128, 3), dtype=np.uint8) for kind in PlanetType}
-    frames = FrameCache(textures, QualityProfile(36, True), VIEW, ring=strip())
-    frames.set_diameter(DIAMETER, CELL)
-    saturn = frames.get(PlanetType.SATURN, 0.0)
-    earth = frames.get(PlanetType.EARTH, 0.0)
-    assert saturn.get_size() == (CELL, CELL)
-    assert earth.get_size() == (DIAMETER, DIAMETER)
-    alpha = pygame.surfarray.array_alpha(saturn).T
-    _, _, top, bottom = nonzero_extent(alpha)
-    assert abs((bottom - top + 1) - DIAMETER) <= 1  # rings are flatter than the sphere
-
-
-def test_ring_layers_do_not_depend_on_the_phase():
-    rng = np.random.default_rng(4)
-    textures = {kind: rng.integers(0, 256, (64, 128, 3), dtype=np.uint8) for kind in PlanetType}
-    frames = FrameCache(textures, QualityProfile(36, True), VIEW, ring=strip())
-    frames.set_diameter(DIAMETER, CELL)
-    a = pygame.surfarray.array_alpha(frames.get(PlanetType.SATURN, 0.0))
-    b = pygame.surfarray.array_alpha(frames.get(PlanetType.SATURN, 0.5))
-    assert np.array_equal(a, b)
+    assert (opaque & ~disc & (xr < 0)).sum() >= 5  # lower-left end
+    assert (opaque & ~disc & (xr > 0)).sum() >= 5  # upper-right end
 
 
 @pytest.mark.parametrize("orientation", [{}, {"tilt_deg": 45.0, "elevation_deg": 23.58}])
@@ -145,3 +143,24 @@ def test_rings_are_centred_on_the_sphere_in_an_odd_cell(orientation):  # feature
     alpha = back[..., 3].astype(int) + front[..., 3]
     block = alpha[: 2 * (cell // 2), : 2 * (cell // 2)]
     assert np.array_equal(block, np.rot90(block, 2))
+
+
+def frame_cache():
+    rng = np.random.default_rng(2)
+    textures = {kind: rng.integers(0, 256, (64, 128, 3), dtype=np.uint8) for kind in PlanetType}
+    frames = FrameCache(textures, QualityProfile(36, True), VIEW, ring=strip())
+    frames.set_diameter(DIAMETER, CELL)
+    return frames
+
+
+def test_saturn_frame_is_cell_sized_other_frames_sphere_sized():  # FR-002, SC-005
+    frames = frame_cache()
+    assert frames.get(PlanetType.SATURN, 0.0).get_size() == (CELL, CELL)
+    assert frames.get(PlanetType.EARTH, 0.0).get_size() == (DIAMETER, DIAMETER)
+
+
+def test_ring_layers_do_not_depend_on_the_phase():
+    frames = frame_cache()
+    a = pygame.surfarray.array_alpha(frames.get(PlanetType.SATURN, 0.0))
+    b = pygame.surfarray.array_alpha(frames.get(PlanetType.SATURN, 0.5))
+    assert np.array_equal(a, b)

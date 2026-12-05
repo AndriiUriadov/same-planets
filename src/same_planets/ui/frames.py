@@ -4,10 +4,12 @@ Frames are made on demand and kept in a least-recently-used cache with a memory 
 rotation phase is quantised to the quality profile's positions per turn; a diameter change
 (window resize) drops everything. Saturn's frame is cell-sized: back ring layer, sphere, front
 ring layer (FR-023); the ring layers are built once per size and do not depend on the phase.
+Saturn is drawn tilted, axis and rings together (feature 004); the other planets are not.
 """
 
 from __future__ import annotations
 
+import math
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 
@@ -19,6 +21,16 @@ from same_planets.core.types import PlanetType
 from same_planets.ui.sphere import SphereMaps, prefilter, ring_layers, target_width
 
 _DEFAULT_VIEW = ViewConfig()
+
+type Orientation = tuple[float, float | None]
+"""Tilt in the screen plane and viewing elevation, degrees; ``None`` means the view's own."""
+
+
+def body_orientation(kind: PlanetType, view: ViewConfig = _DEFAULT_VIEW) -> Orientation:
+    """How a planet is turned: Saturn tilted with its rings (feature 004), the others upright."""
+    if kind is PlanetType.SATURN:
+        return view.saturn_tilt_deg, math.degrees(math.asin(view.saturn_ring_openness))
+    return 0.0, None
 
 
 def to_surface(pixels: np.ndarray) -> pygame.Surface:
@@ -52,7 +64,7 @@ class FrameCache:
         self.budget_bytes = view.frame_cache_bytes if budget_bytes is None else budget_bytes
         self.diameter = 0
         self._textures: dict[PlanetType, np.ndarray] = {}
-        self._maps: dict[tuple[int, int], SphereMaps] = {}
+        self._maps: dict[tuple[tuple[int, int], Orientation], SphereMaps] = {}
         self._frames: OrderedDict[tuple[PlanetType, int], pygame.Surface] = OrderedDict()
         self.size_bytes = 0
         self.hits = 0
@@ -73,16 +85,24 @@ class FrameCache:
         self.cell_size = cell_size
         self._ring_layers = None
         if self._ring is not None and cell_size:
-            back, front = ring_layers(self._ring, cell_size, diameter, self.view)
+            tilt, elevation = body_orientation(PlanetType.SATURN, self.view)
+            back, front = ring_layers(
+                self._ring, cell_size, diameter, self.view, tilt_deg=tilt, elevation_deg=elevation
+            )
             self._ring_layers = (to_surface(back), to_surface(front))
         self._frames.clear()
         self.size_bytes = 0
         self._textures = {kind: self._level(kind, diameter) for kind in self._source}
         self._maps = {}
-        for texture in self._textures.values():
-            shape = texture.shape[:2]
-            if shape not in self._maps:
-                self._maps[shape] = SphereMaps(diameter, shape[0], shape[1], self.view)
+        for kind in self._textures:
+            key = self._maps_key(kind)
+            if key not in self._maps:
+                shape, orientation = key
+                self._maps[key] = SphereMaps(diameter, *shape, self.view, *orientation)
+
+    def _maps_key(self, kind: PlanetType) -> tuple[tuple[int, int], Orientation]:
+        shape = self._textures[kind].shape[:2]
+        return (shape[0], shape[1]), body_orientation(kind, self.view)
 
     def warm_levels(self) -> None:
         """Prefilter every texture for all useful widths now, so a later resize is cheap."""
@@ -113,7 +133,7 @@ class FrameCache:
             return surface
         self.misses += 1
         texture = self._textures[kind]
-        maps = self._maps[texture.shape[:2]]
+        maps = self._maps[self._maps_key(kind)]
         pixels = maps.frame(
             texture, key[1] / self.profile.positions_per_turn, self.profile.bilinear
         )

@@ -189,3 +189,42 @@ def test_neighbouring_saturns_do_not_overlap(renderer, size, ring):  # FR-003, e
     assert np.array_equal(both[in_right], only_right[in_right])
     rest = outside(layout, CELL, NEIGHBOUR)
     assert np.array_equal(both[rest], empty[rest])
+
+
+DIAGONAL = Cell(5, 6)  # upper right of CELL: where its rings point (feature 004)
+
+
+@pytest.mark.parametrize("ring", RINGS)
+@pytest.mark.parametrize("size", SIZES)
+def test_rings_do_not_touch_the_cell_border(renderer, size, ring):  # feature 004: FR-005, SC-003
+    layout = compute_layout(size, VIEW)
+    frames = frame_cache(layout, RINGS[ring]())
+    empty = render(renderer, layout, frames)
+    saturn = render(renderer, layout, frames, [PlanetSprite(PlanetType.SATURN, CELL)])
+    r = layout.cell_rect(CELL)
+    for rows, cols in [
+        (slice(r.y, r.y + 1), slice(r.x, r.right)),
+        (slice(r.bottom - 1, r.bottom), slice(r.x, r.right)),
+        (slice(r.y, r.bottom), slice(r.x, r.x + 1)),
+        (slice(r.y, r.bottom), slice(r.right - 1, r.right)),
+    ]:
+        assert np.array_equal(empty[rows, cols], saturn[rows, cols])
+
+
+@pytest.mark.parametrize("ring", RINGS)
+@pytest.mark.parametrize("size", SIZES)
+def test_diagonal_saturns_do_not_overlap(renderer, size, ring):  # feature 004, edge case
+    layout = compute_layout(size, VIEW)
+    frames = frame_cache(layout, RINGS[ring]())
+    lower = PlanetSprite(PlanetType.SATURN, CELL)
+    upper = PlanetSprite(PlanetType.SATURN, DIAGONAL)
+    empty = render(renderer, layout, frames)
+    both = render(renderer, layout, frames, [lower, upper])
+    only_lower = render(renderer, layout, frames, [lower])
+    only_upper = render(renderer, layout, frames, [upper])
+    in_lower = ~outside(layout, CELL)
+    in_upper = ~outside(layout, DIAGONAL)
+    assert np.array_equal(both[in_lower], only_lower[in_lower])
+    assert np.array_equal(both[in_upper], only_upper[in_upper])
+    rest = outside(layout, CELL, DIAGONAL)
+    assert np.array_equal(both[rest], empty[rest])

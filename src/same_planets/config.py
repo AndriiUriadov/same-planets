@@ -53,6 +53,11 @@ class ViewConfig:
     ring_inner: float = 1.05
     ring_outer: float = 1.35
     ring_brightness: float = 0.92
+    # Saturn's orientation (feature 004: FR-001, FR-003)
+    saturn_tilt_deg: float = 45.0
+    """Saturn's axis and rings turned counter-clockwise in the screen plane, degrees."""
+    saturn_ring_openness: float = 0.4
+    """Minor / major axis of the rings' ellipse; Saturn is seen from asin(0.4) = 23.58 deg above."""
     # Soft glow around the spheres of the hovered group, drawn under them (feature 003, FR-006)
     hover_glow_colour: tuple[int, int, int] = (140, 170, 255)
     """Light blue, like the focus frame of the panel controls."""

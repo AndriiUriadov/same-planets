@@ -6,7 +6,8 @@ import pytest
 
 from same_planets.config import QualityProfile, ViewConfig
 from same_planets.core.types import PlanetType
-from same_planets.ui.frames import FrameCache, reference_frame_maker
+from same_planets.ui.frames import FrameCache, body_orientation, reference_frame_maker
+from same_planets.ui.sphere import SphereMaps
 
 VIEW = ViewConfig()
 PROFILE = QualityProfile(positions_per_turn=36, bilinear=False)
@@ -97,3 +98,32 @@ def test_prefiltered_levels_are_reused_across_resizes():
     frames.set_diameter(40)
     frames.set_diameter(16)
     assert frames._textures[PlanetType.EARTH] is first
+
+
+# ---------------------------------------------------------------- orientation by kind (feature 004)
+
+
+def rgba(surface):
+    """Surface pixels as an (H, W, 4) array."""
+    rgb = pygame.surfarray.array3d(surface).transpose(1, 0, 2)
+    alpha = pygame.surfarray.array_alpha(surface).T
+    return np.dstack([rgb, alpha])
+
+
+def test_only_saturn_is_tilted():  # FR-001, FR-010
+    tilt, elevation = body_orientation(PlanetType.SATURN, VIEW)
+    assert tilt == 45.0 and abs(elevation - 23.578) < 0.01
+    for kind in PlanetType:
+        if kind is not PlanetType.SATURN:
+            assert body_orientation(kind, VIEW) == (0.0, None), kind
+
+
+def test_cache_draws_saturn_tilted_and_the_others_as_before():  # FR-002, FR-010
+    frames = cache(diameter=16)  # no ring strip: Saturn's frame is the bare sphere
+    tex = textures()
+    for kind in (PlanetType.EARTH, PlanetType.JUPITER, PlanetType.SATURN):
+        maps = SphereMaps(16, 64, 128, VIEW, *body_orientation(kind, VIEW))
+        expected = maps.frame(tex[kind], 0.0, PROFILE.bilinear)
+        assert np.array_equal(rgba(frames.get(kind, 0.0)), expected), kind
+    plain = SphereMaps(16, 64, 128, VIEW).frame(tex[PlanetType.SATURN], 0.0, PROFILE.bilinear)
+    assert not np.array_equal(rgba(frames.get(PlanetType.SATURN, 0.0)), plain)
