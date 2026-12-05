@@ -1,6 +1,6 @@
 [project]
 name = "same-planets"
-version = "0.3.0"
+version = "0.4.0"
 description = "Same GNOME-style puzzle with the eight planets of the Solar System that spin as 3D spheres"
 readme = "README.md"
 license = "MIT"
