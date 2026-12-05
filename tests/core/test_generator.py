@@ -52,6 +52,24 @@ SEED_42_K6 = Board.from_text(
 )
 
 
+# Fixed in feature 004 from generate_board(42, planet_count=5), before 5 became the default;
+# never change.
+SEED_42_K5 = Board.from_text(
+    """
+    0032111104
+    2444301104
+    0203130222
+    4104001444
+    3212133111
+    3341034310
+    1004143142
+    1012112423
+    0233013413
+    3144314120
+    """
+)
+
+
 def kinds(count):
     return {PlanetType(i) for i in range(count)}
 
@@ -72,10 +90,10 @@ def test_thousand_seeds_give_valid_boards(count):  # SC-001
         assert_valid_start(generate_board(seed, planet_count=count), count)
 
 
-def test_default_is_six_types():
-    assert DEFAULT_PLANET_COUNT == 6
-    assert generate_board(42) == generate_board(42, planet_count=6)
-    assert_valid_start(generate_board(42), 6)
+def test_default_is_five_types():  # feature 004, FR-012; constitution 1.2.0
+    assert DEFAULT_PLANET_COUNT == 5
+    assert generate_board(42) == generate_board(42, planet_count=5)
+    assert_valid_start(generate_board(42), 5)
 
 
 @pytest.mark.parametrize("count", COUNTS)
@@ -94,8 +112,12 @@ def test_reference_board_for_seed_42_with_eight_types():  # feature 002 FR-007
     assert generate_board(42, planet_count=8) == SEED_42
 
 
-def test_reference_board_for_seed_42_with_default_count():
-    assert generate_board(42) == SEED_42_K6
+def test_reference_board_for_seed_42_with_six_types():  # feature 004, FR-014
+    assert generate_board(42, planet_count=6) == SEED_42_K6
+
+
+def test_reference_board_for_seed_42_with_default_count():  # feature 004, FR-012
+    assert generate_board(42) == SEED_42_K5
 
 
 @pytest.mark.parametrize("count", COUNTS)

@@ -1,6 +1,7 @@
 """Invariants over at least 1000 automatically played games (feature 001 SC-003), for 3, 6 and 8
 planet types (feature 002 SC-007)."""
 
+from same_planets.config import DEFAULT_PLANET_COUNT
 from same_planets.core.board import all_groups, has_moves
 from same_planets.core.engine import new_game
 from same_planets.core.simulate import Strategy, iter_moves, play_out
@@ -28,7 +29,7 @@ def check_shape(board):
             assert not seen_empty, "empty column between filled ones"
 
 
-def play_and_check(seed, strategy, count=6):
+def play_and_check(seed, strategy, count=DEFAULT_PLANET_COUNT):
     state = new_game(seed, planet_count=count)
     moves = 0
     for result in iter_moves(seed, strategy=strategy, strategy_seed=seed, planet_count=count):

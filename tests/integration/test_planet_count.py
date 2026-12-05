@@ -56,10 +56,10 @@ def first_types(k):
     return {PlanetType(i) for i in range(k)}
 
 
-def test_default_is_six_first_planets(session):  # FR-002, FR-003
-    assert session.game.planet_count == 6
-    assert kinds_on(session.game.board) == first_types(6)
-    assert session.scene().planet_count == 6
+def test_default_is_five_first_planets(session):  # FR-002, FR-003; feature 004, FR-012
+    assert session.game.planet_count == 5
+    assert kinds_on(session.game.board) == first_types(5)
+    assert session.scene().planet_count == 5
 
 
 def test_choosing_a_count_restarts_with_the_same_seed(session):  # FR-004
@@ -77,7 +77,7 @@ def test_choosing_a_count_restarts_with_the_same_seed(session):  # FR-004
 def test_choosing_the_current_count_changes_nothing(session):  # FR-005
     play_moves(session, 1)
     before = session.game
-    press_count(session, 6)
+    press_count(session, 5)  # the current (default) count
     assert session.game is before
 
 
@@ -109,18 +109,18 @@ def test_buttons_ignored_during_a_move_animation(session):  # FR-012
     press_count(session, 3)
     assert session.game is state
     settle(session)
-    assert session.game.planet_count == 6
+    assert session.game.planet_count == 5
 
 
 def test_language_toggle_keeps_the_count(session):
-    press_count(session, 5)
+    press_count(session, 4)
     session.handle_event(
         pygame.event.Event(
             pygame.MOUSEBUTTONDOWN, button=1, pos=session.layout.areas["language"].center
         )
     )
     assert session.language is Language.EN
-    assert session.game.planet_count == 5
+    assert session.game.planet_count == 4
 
 
 def test_summary_does_not_show_the_count(session):  # FR-017
@@ -167,29 +167,29 @@ def type_seed(session, digits):
 
 
 def test_new_game_keeps_the_count(session):  # FR-009
-    press_count(session, 5)
+    press_count(session, 4)
     click_area(session, "new_game")
     game = session.game
-    assert game.planet_count == 5
-    assert game.seed != 42 or game.board == generate_board(42, planet_count=5)
-    assert game.board == generate_board(game.seed, planet_count=5)
+    assert game.planet_count == 4
+    assert game.seed != 42 or game.board == generate_board(42, planet_count=4)
+    assert game.board == generate_board(game.seed, planet_count=4)
 
 
 def test_replay_keeps_the_count(session):  # FR-009
-    press_count(session, 5)
+    press_count(session, 4)
     initial = session.game.initial_board
     play_moves(session, 2)
     click_area(session, "replay")
-    assert session.game.planet_count == 5
+    assert session.game.planet_count == 4
     assert session.game.board == initial
-    assert kinds_on(session.game.board) == first_types(5)
+    assert kinds_on(session.game.board) == first_types(4)
 
 
 def test_entering_a_seed_keeps_the_count(session):  # FR-009
-    press_count(session, 5)
+    press_count(session, 4)
     type_seed(session, "7")
-    assert (session.game.seed, session.game.planet_count) == (7, 5)
-    assert session.game.board == generate_board(7, planet_count=5)
+    assert (session.game.seed, session.game.planet_count) == (7, 4)
+    assert session.game.board == generate_board(7, planet_count=4)
 
 
 def test_same_seed_and_count_same_board():  # SC-003

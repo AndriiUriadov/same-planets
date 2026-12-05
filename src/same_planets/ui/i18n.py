@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from enum import Enum
 
+from same_planets.config import DEFAULT_PLANET_COUNT, MAX_PLANET_COUNT, MIN_PLANET_COUNT
+
 
 class Language(Enum):
     UK = "uk"
@@ -37,7 +39,8 @@ TEXTS: dict[Language, dict[str, str]] = {
         "clear_bonus": "Бонус за очищення поля",
         "planets": "Планет на полі",
         "planets_cli_invalid": (
-            "Кількість планет із параметра запуску не прийнято (дозволено 3 – 8); обрано 6"
+            "Кількість планет із параметра запуску не прийнято "
+            f"(дозволено {MIN_PLANET_COUNT} – {MAX_PLANET_COUNT}); обрано {DEFAULT_PLANET_COUNT}"
         ),
     },
     Language.EN: {
@@ -57,7 +60,10 @@ TEXTS: dict[Language, dict[str, str]] = {
         "final_score": "Final score",
         "clear_bonus": "Board clear bonus",
         "planets": "Planets on board",
-        "planets_cli_invalid": "Launch planet count rejected (allowed 3 – 8); 6 is used",
+        "planets_cli_invalid": (
+            f"Launch planet count rejected (allowed {MIN_PLANET_COUNT} – {MAX_PLANET_COUNT}); "
+            f"{DEFAULT_PLANET_COUNT} is used"
+        ),
     },
 }
 

@@ -31,22 +31,22 @@ def test_planets_three(capsys):  # FR-010
 
 
 def test_default_without_the_option():  # FR-002, FR-015
-    assert launch().game.planet_count == 6
+    assert launch().game.planet_count == 5  # feature 004, FR-012
 
 
 def test_launch_matches_choosing_in_the_game():  # SC-003
-    launched = launch("--seed", "42", "--planets", "5")
+    launched = launch("--seed", "42", "--planets", "4")
     typed = Session(seed=7, quality="low")
-    typed.choose_planet_count(5)
+    typed.choose_planet_count(4)
     typed.start_new_game(42)
     assert launched.game.board == typed.game.board
-    assert (launched.game.seed, launched.game.planet_count) == (42, 5)
+    assert (launched.game.seed, launched.game.planet_count) == (42, 4)
 
 
 @pytest.mark.parametrize("value", ["9", "2", "x", "5.5", "", "-4"])
-def test_invalid_count_falls_back_to_six(capsys, value):  # FR-011
+def test_invalid_count_falls_back_to_five(capsys, value):  # FR-011; feature 004, FR-012
     session = launch("--planets", value)
-    assert session.game.planet_count == 6
+    assert session.game.planet_count == 5
     assert session.notices == ("planets_cli_invalid",)
     err = capsys.readouterr().err
     assert "планет" in err.lower()
@@ -55,7 +55,7 @@ def test_invalid_count_falls_back_to_six(capsys, value):  # FR-011
 def test_both_invalid_give_both_notices(capsys):
     session = launch("--seed", "abc", "--planets", "x")
     assert session.notices == ("seed_cli_invalid", "planets_cli_invalid")
-    assert session.game.planet_count == 6
+    assert session.game.planet_count == 5
     err_lines = [line for line in capsys.readouterr().err.splitlines() if line.strip()]
     assert len(err_lines) == 2
 

@@ -28,7 +28,7 @@ def test_group_score_follows_config():  # FR-018
 def test_new_game():
     state = new_game(42)
     assert state.seed == 42
-    assert state.planet_count == 6  # feature 002 FR-002
+    assert state.planet_count == 5  # feature 002 FR-002; feature 004 FR-012
     assert state.initial_board == state.board == generate_board(42)
     assert state.score == 0
     assert state.moves == 0

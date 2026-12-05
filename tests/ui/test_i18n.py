@@ -40,3 +40,8 @@ def test_planet_count_notice_matches_the_constants():  # feature 002 R-07
             assert str(value) in message, (language, value)
     assert text(Language.UK, "planets") == "Планет на полі"
     assert text(Language.EN, "planets") == "Planets on board"
+
+
+def test_planet_count_notice_names_five():  # feature 004, FR-013
+    assert text(Language.UK, "planets_cli_invalid").endswith("обрано 5")
+    assert text(Language.EN, "planets_cli_invalid").endswith("5 is used")

@@ -12,13 +12,14 @@ from dataclasses import dataclass
 SEED_MAX = 4_294_967_295
 """Largest accepted seed; seeds are whole numbers 0 ... SEED_MAX."""
 
-# Planet types on the board (constitution 1.1.0, principle II): the player chooses 3 ... 8, the
-# first ones from the Sun are used, 6 by default. Changing these needs the user's approval.
+# Planet types on the board (constitution 1.2.0, principle II): the player chooses 3 ... 8, the
+# first ones from the Sun are used, 5 by default. Changing these needs the user's approval.
 MIN_PLANET_COUNT = 3
 MAX_PLANET_COUNT = 8
 """The whole set: Mercury ... Neptune."""
-DEFAULT_PLANET_COUNT = 6
-"""Chosen from reports/clearability.md: at least 30 % of 10 x 10 boards can be cleared."""
+DEFAULT_PLANET_COUNT = 5
+"""Chosen from reports/clearability.md: at least 30 % of 10 x 10 boards can be cleared (95 % for
+5 types on the game's generator)."""
 
 
 @dataclass(frozen=True, slots=True)

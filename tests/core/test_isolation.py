@@ -24,7 +24,7 @@ def test_planet_count_constants():  # feature 002 FR-001, FR-002
 
     assert MIN_PLANET_COUNT == 3
     assert MAX_PLANET_COUNT == len(PlanetType) == 8
-    assert DEFAULT_PLANET_COUNT == 6
+    assert DEFAULT_PLANET_COUNT == 5  # constitution 1.2.0
 
 
 def test_core_has_modules():
