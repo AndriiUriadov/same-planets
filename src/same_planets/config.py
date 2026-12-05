@@ -1,0 +1,80 @@
+"""All tunable parameters in one place (FR-018).
+
+``GameConfig`` holds the balance parameters used by the deterministic core. ``ViewConfig``
+holds presentation parameters approved after the prototype (research.md, T012). This module
+imports neither pygame nor numpy.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+SEED_MAX = 4_294_967_295
+"""Largest accepted seed; seeds are whole numbers 0 ... SEED_MAX."""
+
+# Planet types on the board (constitution 1.1.0, principle II): the player chooses 3 ... 8, the
+# first ones from the Sun are used, 6 by default. Changing these needs the user's approval.
+MIN_PLANET_COUNT = 3
+MAX_PLANET_COUNT = 8
+"""The whole set: Mercury ... Neptune."""
+DEFAULT_PLANET_COUNT = 6
+"""Chosen from reports/clearability.md: at least 30 % of 10 x 10 boards can be cleared."""
+
+
+@dataclass(frozen=True, slots=True)
+class GameConfig:
+    """Balance parameters (proposed values, adjustable without touching the rules)."""
+
+    score_offset: int = 2
+    """Points for a group of N planets: (N - score_offset) ** score_exponent, never negative."""
+    score_exponent: int = 2
+    clear_bonus: int = 1000
+    """One-off bonus for emptying the board (FR-017)."""
+    max_generation_attempts: int = 100
+    """Uniform random fills tried before the deterministic fallback (FR-006)."""
+
+
+@dataclass(frozen=True, slots=True)
+class QualityProfile:
+    positions_per_turn: int
+    bilinear: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ViewConfig:
+    """Presentation parameters. None of them changes game rules, score or the board."""
+
+    # Rotation (FR-031, FR-043)
+    rotation_period_s: float = 8.0
+    view_elevation_deg: float = 18.0
+    # Sphere and rings, relative sizes (FR-022, FR-023)
+    sphere_fraction: float = 0.64
+    ring_inner: float = 1.15
+    ring_outer: float = 1.50
+    ring_brightness: float = 0.92
+    # Fixed lighting in view space: x right, y up, z toward the viewer (FR-025)
+    light_direction: tuple[float, float, float] = (-0.55, 0.50, 0.67)
+    ambient: float = 0.10
+    # Move animation, seconds (FR-033)
+    vanish_s: float = 0.18
+    fall_s: float = 0.22
+    shift_s: float = 0.18
+    # Frame timing
+    target_fps: int = 60
+    max_dt_s: float = 0.25
+    # Frame cache budget (research R-06)
+    frame_cache_bytes: int = 128 * 1024 * 1024
+    # Window, logical pixels
+    window_size: tuple[int, int] = (1040, 760)
+    min_window_size: tuple[int, int] = (720, 540)
+    # Start-up calibration (FR-046, research R-08)
+    calibration_budget_s: float = 0.005
+    calibration_limit_s: float = 0.010
+    calibration_diameter: int = 64
+    high_threshold_s: float = 0.0005
+    """Reference frame at most this long -> HIGH."""
+    medium_threshold_s: float = 0.0015
+    """Reference frame at most this long -> MEDIUM; slower -> LOW."""
+    low: QualityProfile = QualityProfile(positions_per_turn=90, bilinear=False)
+    medium: QualityProfile = QualityProfile(positions_per_turn=180, bilinear=False)
+    high: QualityProfile = QualityProfile(positions_per_turn=360, bilinear=True)

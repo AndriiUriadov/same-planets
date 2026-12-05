@@ -1,0 +1,51 @@
+[project]
+name = "same-planets"
+version = "0.2.0"
+description = "Same GNOME-style puzzle with the eight planets of the Solar System that spin as 3D spheres"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "pygame-ce>=2.5,<3",
+    "numpy>=2,<3",
+]
+
+[project.scripts]
+same-planets = "same_planets.app:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9,<10",
+    "pytest-cov>=7,<8",
+    "ruff>=0.17,<0.18",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.12,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ANN"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["same_planets"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN"]
+"prototypes/**" = ["ANN"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers"]
+
+[tool.coverage.run]
+source = ["same_planets.core"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true

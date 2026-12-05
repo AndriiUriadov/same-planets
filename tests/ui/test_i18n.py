@@ -1,0 +1,42 @@
+"""Both languages define the same non-empty texts (FR-044)."""
+
+import pytest
+
+from same_planets.ui.i18n import DEFAULT_LANGUAGE, TEXTS, Language, text
+
+
+def test_same_keys_in_both_languages():
+    assert set(TEXTS[Language.UK]) == set(TEXTS[Language.EN])
+
+
+def test_no_empty_texts():
+    for language, texts in TEXTS.items():
+        for key, value in texts.items():
+            assert value.strip(), (language, key)
+
+
+def test_default_is_ukrainian_and_toggle_alternates():
+    assert DEFAULT_LANGUAGE is Language.UK
+    assert Language.UK.other() is Language.EN
+    assert Language.EN.other() is Language.UK
+
+
+def test_language_button_names_the_other_language():
+    assert text(Language.UK, "language") == "English"
+    assert text(Language.EN, "language") == "Українська"
+
+
+def test_unknown_key_raises():
+    with pytest.raises(KeyError):
+        text(Language.UK, "missing")
+
+
+def test_planet_count_notice_matches_the_constants():  # feature 002 R-07
+    from same_planets.config import DEFAULT_PLANET_COUNT, MAX_PLANET_COUNT, MIN_PLANET_COUNT
+
+    for language in Language:
+        message = text(language, "planets_cli_invalid")
+        for value in (MIN_PLANET_COUNT, MAX_PLANET_COUNT, DEFAULT_PLANET_COUNT):
+            assert str(value) in message, (language, value)
+    assert text(Language.UK, "planets") == "Планет на полі"
+    assert text(Language.EN, "planets") == "Planets on board"
