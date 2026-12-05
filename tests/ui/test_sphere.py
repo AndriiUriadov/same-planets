@@ -193,3 +193,43 @@ def red_centre(frame):
 def test_north_pole_is_upper_left():  # FR-002
     x, y = red_centre(tilted(92, **SATURN).frame(polar_cap_texture(), 0.0, False))
     assert abs(np.degrees(np.arctan2(y, x)) - 135.0) <= 5.0
+
+
+# --------------------------------------------- rotation about the tilted axis (feature 004, US2)
+
+
+def equator_spot_texture():
+    texture = np.full((TEX_H, TEX_W, 3), 120, dtype=np.uint8)
+    rows = slice(TEX_H // 2 - 3, TEX_H // 2 + 3)  # latitude 0
+    cols = slice(TEX_W // 2 - 3, TEX_W // 2 + 3)  # longitude 0: facing the viewer at phase 0
+    texture[rows, cols] = (255, 0, 0)
+    return texture
+
+
+def test_surface_moves_along_the_bands():  # FR-008, SC-004
+    m = tilted(92, **SATURN)
+    texture = equator_spot_texture()
+    x0, y0 = red_centre(m.frame(texture, 0.0, False))
+    x1, y1 = red_centre(m.frame(texture, 0.02, False))
+    angle = np.degrees(np.arctan2(y1 - y0, x1 - x0)) % 180.0
+    assert abs(angle - 45.0) <= 5.0
+    assert np.hypot(x1 - x0, y1 - y0) > 2.0  # it really moved
+
+
+def test_pole_stays_in_place_while_turning():  # FR-008: the pole lies on the axis
+    m = tilted(92, **SATURN)
+    texture = polar_cap_texture()
+    x0, y0 = red_centre(m.frame(texture, 0.0, False))
+    for phase in (0.25, 0.5):
+        x, y = red_centre(m.frame(texture, phase, False))
+        assert abs(x - x0) <= 0.5 and abs(y - y0) <= 0.5
+
+
+@pytest.mark.parametrize("bilinear", [False, True])
+def test_tilted_bands_do_not_change_with_rotation(bilinear):  # FR-008
+    m = tilted(64, **SATURN)
+    rows = (np.arange(TEX_H) * 37 % 256).astype(np.uint8)
+    texture = np.repeat(rows[:, None, None], TEX_W, axis=1).repeat(3, axis=2)
+    frames = [m.frame(texture, phase, bilinear) for phase in PHASES]
+    for frame in frames[1:]:
+        assert np.array_equal(frame, frames[0])

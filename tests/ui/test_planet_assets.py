@@ -12,6 +12,7 @@ import pytest
 from same_planets.config import ViewConfig
 from same_planets.core.types import PlanetType
 from same_planets.ui.assets import load_ring, load_textures
+from same_planets.ui.frames import body_orientation
 from same_planets.ui.sphere import SphereMaps, prefilter
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,7 +66,10 @@ def test_rotation_is_visible_for_every_planet(textures):  # SC-017
     view = ViewConfig()
     for kind, texture in textures.items():
         prepared = prefilter(texture, 64)
-        maps = SphereMaps(64, prepared.shape[0], prepared.shape[1], view)
+        # as the game draws it: Saturn tilted with its rings (feature 004)
+        maps = SphereMaps(
+            64, prepared.shape[0], prepared.shape[1], view, *body_orientation(kind, view)
+        )
         a = maps.frame(prepared, 0.0, True)[..., :3].astype(float)
         b = maps.frame(prepared, 0.5, True)[..., :3].astype(float)
         change = np.abs(a - b)[maps.alpha == 255].mean()
