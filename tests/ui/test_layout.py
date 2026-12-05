@@ -85,7 +85,10 @@ def test_cell_at_outside_field_is_none():
 
 def test_sphere_diameter_even_and_from_config():
     view = ViewConfig()
+    assert view.sphere_fraction == 0.92  # feature 003, FR-001
     layout = compute_layout(TYPICAL, view)
     assert layout.sphere_diameter % 2 == 0
     assert 0 < layout.sphere_diameter <= layout.cell_size * view.sphere_fraction
     assert layout.sphere_diameter >= layout.cell_size * view.sphere_fraction - 2
+    assert layout.sphere_diameter >= 0.88 * layout.cell_size  # SC-001 (0.92, even)
+    assert (layout.cell_size, layout.sphere_diameter) == (65, 58)

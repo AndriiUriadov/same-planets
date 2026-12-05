@@ -40,6 +40,26 @@ def test_geometry_at_every_size(size):
     assert layout.sphere_diameter % 2 == 0 and layout.sphere_diameter >= 20
 
 
+# Feature 003 (research R-01): window -> (cell, sphere diameter, gap between neighbouring spheres)
+EXPECTED_SIZES = {
+    (720, 540): (43, 38, 5),
+    (1040, 760): (65, 58, 7),
+    (2560, 1440): (135, 124, 11),
+    (1600, 600): (56, 50, 6),
+    (760, 1200): (45, 40, 5),
+}
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_spheres_fill_almost_the_whole_cell(size):  # FR-001, FR-007, SC-001
+    layout = compute_layout(size, VIEW)
+    cell, diameter = layout.cell_size, layout.sphere_diameter
+    assert (cell, diameter, cell - diameter) == EXPECTED_SIZES[size]
+    assert diameter % 2 == 0
+    assert diameter >= 0.88 * cell  # SC-001: nominal 0.92, rounded down to even
+    assert cell - diameter >= 4
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_spheres_are_round_at_every_size(size):
     diameter = compute_layout(size, VIEW).sphere_diameter

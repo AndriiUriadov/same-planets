@@ -47,11 +47,19 @@ class ViewConfig:
     # Rotation (FR-031, FR-043)
     rotation_period_s: float = 8.0
     view_elevation_deg: float = 18.0
-    # Sphere and rings, relative sizes (FR-022, FR-023)
-    sphere_fraction: float = 0.64
+    # Sphere and rings, relative sizes (FR-022, FR-023; feature 003: FR-001, FR-006)
+    sphere_fraction: float = 0.92
+    """Sphere diameter: the largest even whole number <= cell side x this fraction."""
     ring_inner: float = 1.15
     ring_outer: float = 1.50
     ring_brightness: float = 0.92
+    # Soft glow around the spheres of the hovered group, drawn under them (feature 003, FR-006)
+    hover_glow_colour: tuple[int, int, int] = (140, 170, 255)
+    """Light blue, like the focus frame of the panel controls."""
+    hover_glow_alpha: int = 180
+    """Largest opacity (0 ... 255), right at the sphere's edge; about 70 %."""
+    hover_glow_width: float = 0.12
+    """How far the glow reaches beyond the sphere's edge, as a fraction of the cell side."""
     # Fixed lighting in view space: x right, y up, z toward the viewer (FR-025)
     light_direction: tuple[float, float, float] = (-0.55, 0.50, 0.67)
     ambient: float = 0.10

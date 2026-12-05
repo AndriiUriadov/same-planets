@@ -106,7 +106,7 @@ class Session:
             random_seed() if seed is None else seed, self.game_config, planet_count
         )
         self.running = True
-        self.renderer = Renderer(Fonts())
+        self.renderer = Renderer(Fonts(), self.view)
         self.seed_input = SeedInput()
 
         textures = load_textures()

@@ -10,20 +10,24 @@ from dataclasses import dataclass
 
 import pygame
 
-from same_planets.config import DEFAULT_PLANET_COUNT, MAX_PLANET_COUNT, MIN_PLANET_COUNT
+from same_planets.config import (
+    DEFAULT_PLANET_COUNT,
+    MAX_PLANET_COUNT,
+    MIN_PLANET_COUNT,
+    ViewConfig,
+)
 from same_planets.core.board import Board
 from same_planets.core.types import BOARD_COLS, BOARD_ROWS, Cell, GameStatus, Group, PlanetType
 from same_planets.ui.animation import PlanetSprite
 from same_planets.ui.assets import Fonts
-from same_planets.ui.frames import FrameCache
+from same_planets.ui.frames import FrameCache, to_surface
+from same_planets.ui.glow import glow_rgba
 from same_planets.ui.i18n import Language, text
 from same_planets.ui.layout import Layout, Rect
 
 BACKGROUND = (10, 12, 22)
 FIELD_BG = (16, 19, 34)
 GRID = (30, 35, 58)
-HOVER_FILL = (30, 37, 64)
-HOVER_EDGE = (66, 80, 124)
 CONTROL_FILL = (26, 31, 54)
 CONTROL_EDGE = (74, 88, 136)
 CONTROL_FOCUS = (140, 170, 255)
@@ -87,8 +91,11 @@ def _rect(rect: Rect) -> pygame.Rect:
 
 
 class Renderer:
-    def __init__(self, fonts: Fonts) -> None:
+    def __init__(self, fonts: Fonts, view: ViewConfig | None = None) -> None:
         self.fonts = fonts
+        self.view = view or ViewConfig()
+        self._glow: tuple[tuple[int, int], pygame.Surface] | None = None
+        """Hover glow surface and the (cell, diameter) it was built for (feature 003)."""
 
     def draw(self, surface: pygame.Surface, scene: Scene) -> None:
         surface.fill(BACKGROUND)
@@ -108,10 +115,11 @@ class Renderer:
         for i in range(BOARD_ROWS + 1):
             y = layout.field.y + i * layout.cell_size
             pygame.draw.line(surface, GRID, (layout.field.x, y), (layout.field.right - 1, y))
-        for cell in scene.hovered:  # under the planets: the spheres' lighting is untouched
-            rect = _rect(layout.cell_rect(cell)).inflate(-2, -2)
-            pygame.draw.rect(surface, HOVER_FILL, rect, border_radius=layout.cell_size // 6)
-            pygame.draw.rect(surface, HOVER_EDGE, rect, 1, border_radius=layout.cell_size // 6)
+        if scene.hovered:  # under the planets: the spheres' lighting is untouched (FR-006)
+            glow = self._glow_surface(layout)
+            for cell in scene.hovered:
+                rect = layout.cell_rect(cell)
+                surface.blit(glow, (rect.x, rect.y))
         if scene.frames is None:
             radius = layout.sphere_diameter // 2
             for c, column in enumerate(scene.board.columns):
@@ -121,6 +129,17 @@ class Renderer:
             return
         for sprite in scene.sprites:
             self._draw_sprite(surface, layout, scene.frames, sprite)
+
+    def _glow_surface(self, layout: Layout) -> pygame.Surface:
+        """Cell-sized glow, built once per (cell, diameter) and rebuilt after a resize."""
+        key = (layout.cell_size, layout.sphere_diameter)
+        if self._glow is None or self._glow[0] != key:
+            view = self.view
+            pixels = glow_rgba(
+                *key, view.hover_glow_colour, view.hover_glow_alpha, view.hover_glow_width
+            )
+            self._glow = (key, to_surface(pixels))
+        return self._glow[1]
 
     def _draw_sprite(
         self, surface: pygame.Surface, layout: Layout, frames: FrameCache, sprite: PlanetSprite
