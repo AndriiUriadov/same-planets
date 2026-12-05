@@ -106,7 +106,7 @@ def test_version_flag(capsys):
     with pytest.raises(SystemExit) as exit_info:
         main(["--version"])
     assert exit_info.value.code == 0
-    assert "same-planets 0.2.0" in capsys.readouterr().out
+    assert "same-planets 0.3.0" in capsys.readouterr().out
 
 
 def test_unknown_flag_exits_with_code_2(capsys):
