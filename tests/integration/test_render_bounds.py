@@ -9,7 +9,7 @@ from same_planets.config import QualityProfile, ViewConfig
 from same_planets.core.generator import generate_board
 from same_planets.core.types import Cell, GameStatus, PlanetType
 from same_planets.ui.animation import PlanetSprite
-from same_planets.ui.assets import Fonts
+from same_planets.ui.assets import Fonts, load_ring
 from same_planets.ui.frames import FrameCache
 from same_planets.ui.i18n import Language
 from same_planets.ui.layout import Layout, compute_layout
@@ -132,3 +132,60 @@ def test_glow_does_not_change_the_sphere(renderer, size):  # FR-006: lighting un
     window = (slice(rect.y, rect.bottom), slice(rect.x, rect.right))
     assert opaque.sum() > 0.7 * rect.w * rect.h
     assert np.array_equal(plain[window][opaque], lit[window][opaque])
+
+
+# ---------------------------------------------------------------------------- Saturn's rings
+
+
+def opaque_ring() -> np.ndarray:
+    """A fully opaque ring strip: the worst case for staying inside the cell."""
+    ring = np.zeros((8, 256, 4), dtype=np.uint8)
+    ring[..., :3] = 200
+    ring[..., 3] = 255
+    return ring
+
+
+RINGS = {"opaque": opaque_ring, "real": load_ring}
+NEIGHBOUR = Cell(5, 5)  # right of CELL, same row
+
+
+@pytest.mark.parametrize("ring", RINGS)
+@pytest.mark.parametrize("size", SIZES)
+def test_saturn_stays_inside_its_cell(renderer, size, ring):  # FR-003, SC-002
+    layout = compute_layout(size, VIEW)
+    frames = frame_cache(layout, RINGS[ring]())
+    empty = render(renderer, layout, frames)
+    saturn = render(renderer, layout, frames, [PlanetSprite(PlanetType.SATURN, CELL)])
+    mask = outside(layout, CELL)
+    assert np.array_equal(empty[mask], saturn[mask])
+    assert (empty[~mask] != saturn[~mask]).any()  # and Saturn was drawn
+
+
+@pytest.mark.parametrize("ring", RINGS)
+@pytest.mark.parametrize("size", SIZES)
+def test_hovered_saturn_stays_inside_its_cell(renderer, size, ring):  # FR-003, FR-006
+    layout = compute_layout(size, VIEW)
+    frames = frame_cache(layout, RINGS[ring]())
+    empty = render(renderer, layout, frames)
+    lit = render(renderer, layout, frames, [PlanetSprite(PlanetType.SATURN, CELL)], hovered={CELL})
+    mask = outside(layout, CELL)
+    assert np.array_equal(empty[mask], lit[mask])
+
+
+@pytest.mark.parametrize("ring", RINGS)
+@pytest.mark.parametrize("size", SIZES)
+def test_neighbouring_saturns_do_not_overlap(renderer, size, ring):  # FR-003, edge case
+    layout = compute_layout(size, VIEW)
+    frames = frame_cache(layout, RINGS[ring]())
+    left = PlanetSprite(PlanetType.SATURN, CELL)
+    right = PlanetSprite(PlanetType.SATURN, NEIGHBOUR)
+    empty = render(renderer, layout, frames)
+    both = render(renderer, layout, frames, [left, right])
+    only_left = render(renderer, layout, frames, [left])
+    only_right = render(renderer, layout, frames, [right])
+    in_left = ~outside(layout, CELL)
+    in_right = ~outside(layout, NEIGHBOUR)
+    assert np.array_equal(both[in_left], only_left[in_left])
+    assert np.array_equal(both[in_right], only_right[in_right])
+    rest = outside(layout, CELL, NEIGHBOUR)
+    assert np.array_equal(both[rest], empty[rest])
