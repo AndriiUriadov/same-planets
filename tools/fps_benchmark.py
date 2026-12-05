@@ -6,7 +6,8 @@ Usage:
 
 The real main loop runs in a real window; only the input is synthetic: for 10 s the pointer
 rests on the largest group (its planets spin), then 5 moves are played, each waiting for its
-animation. The game's own ``--fps-report`` block is printed for every run.
+animation. The game runs with all eight planet types, so Saturn is on the board (the default is
+5). The game's own ``--fps-report`` block is printed for every run.
 """
 
 from __future__ import annotations
@@ -60,7 +61,7 @@ class Script:
 
 def run(quality: str, size: tuple[int, int] | None) -> str:
     out = io.StringIO()
-    argv = ["--seed", "42", "--quality", quality, "--fps-report"]
+    argv = ["--seed", "42", "--planets", "8", "--quality", quality, "--fps-report"]
     with contextlib.redirect_stdout(out):
         main(argv, max_frames=HOVER_FRAMES + 2000, driver=Script(size))
     return out.getvalue().strip()
