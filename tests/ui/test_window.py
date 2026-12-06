@@ -80,3 +80,30 @@ def test_other_systems_do_nothing(monkeypatch):
     monkeypatch.setattr(window, "_objc", no_system_library)
     assert lock_aspect(12345, ASPECT) is False
     assert content_aspect(12345) is None
+
+
+# ---------------------------------------------------------- full screen (review remark, T034)
+
+
+def test_no_correction_in_full_screen_or_at_the_screen_size():  # FR-012
+    from same_planets.ui.window import needs_correction
+
+    screens = [(5120, 2160), (1920, 1080)]
+    assert needs_correction((900, 700), screens, False) is True
+    assert needs_correction((900, 700), screens, True) is False
+    assert needs_correction((5120, 2160), screens, False) is False
+    assert needs_correction((1920, 1080), screens, False) is False
+    assert needs_correction((1920, 1080), [], False) is True
+
+
+def test_full_screen_query_without_a_window_or_outside_macos(monkeypatch):
+    from same_planets.ui.window import in_full_screen
+
+    assert in_full_screen(0) is False
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    def no_system_library():
+        raise AssertionError("must not load the Objective-C runtime outside macOS")
+
+    monkeypatch.setattr(window, "_objc", no_system_library)
+    assert in_full_screen(12345) is False

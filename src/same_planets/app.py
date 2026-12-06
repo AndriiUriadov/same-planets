@@ -71,7 +71,12 @@ from same_planets.ui.quality import (  # noqa: E402
 )
 from same_planets.ui.renderer import Renderer, Scene  # noqa: E402
 from same_planets.ui.widgets import SeedInput, parse_seed  # noqa: E402
-from same_planets.ui.window import lock_aspect, proportional_size  # noqa: E402
+from same_planets.ui.window import (  # noqa: E402
+    in_full_screen,
+    lock_aspect,
+    needs_correction,
+    proportional_size,
+)
 
 QUALITY_CHOICES = ("auto", "low", "medium", "high")
 
@@ -419,11 +424,18 @@ def _open_window(view: ViewConfig) -> pygame.Surface:
 
 def _keep_in_proportion(event: pygame.event.Event, session: Session) -> pygame.event.Event:
     """A resize event, corrected to the window proportions; the window is set to that size
-    (feature 005, FR-011). Full screen is left alone: the layout centres the field (FR-012)."""
-    if event.type != pygame.VIDEORESIZE or pygame.display.is_fullscreen():
+    (feature 005, FR-011). Full screen — pygame's or macOS's own, which pygame does not see — and
+    a window as large as the screen are left alone: the layout centres the field (FR-012)."""
+    if event.type != pygame.VIDEORESIZE:
+        return event
+    window = _game_window()
+    screens = pygame.display.get_desktop_sizes()
+    full_screen = pygame.display.is_fullscreen() or (
+        window is not None and in_full_screen(window.handle)
+    )
+    if not needs_correction((event.w, event.h), screens, full_screen):
         return event
     view = session.view
-    screens = pygame.display.get_desktop_sizes()
     size = proportional_size(
         (event.w, event.h),
         session.layout.window,
@@ -431,7 +443,6 @@ def _keep_in_proportion(event: pygame.event.Event, session: Session) -> pygame.e
         view.min_window_size,
         screens[0] if screens else None,
     )
-    window = _game_window()
     if size == (event.w, event.h) or window is None:
         return event
     window.size = size

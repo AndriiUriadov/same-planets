@@ -11,6 +11,7 @@ from __future__ import annotations
 import ctypes
 import ctypes.util
 import sys
+from collections.abc import Sequence
 from functools import cache
 
 
@@ -85,6 +86,34 @@ def lock_aspect(handle: int, aspect: tuple[int, int]) -> bool:
     except (OSError, AttributeError, ValueError, TypeError):
         return False
     return content_aspect(handle) == tuple(map(float, aspect))
+
+
+_NS_FULL_SCREEN = 1 << 14
+"""``NSWindowStyleMaskFullScreen``: the window is in macOS full screen (the green button)."""
+
+
+def needs_correction(
+    requested: tuple[int, int], screens: Sequence[tuple[int, int]], full_screen: bool
+) -> bool:
+    """Whether a resize is to be corrected to the window proportions: not in full screen and not
+    when the window takes a whole screen — there the layout centres the field (FR-012)."""
+    return not full_screen and tuple(requested) not in {tuple(size) for size in screens}
+
+
+def in_full_screen(handle: int) -> bool:
+    """Whether the native window is in macOS full screen. pygame does not see this mode (its
+    ``is_fullscreen`` stays false), so the window style is read; elsewhere ``False``."""
+    if sys.platform != "darwin" or not handle:
+        return False
+    try:
+        objc = _objc()
+        get = ctypes.CFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p)(
+            ("objc_msgSend", objc)
+        )
+        mask = get(handle, objc.sel_registerName(b"styleMask"))
+    except (OSError, AttributeError, ValueError, TypeError):
+        return False
+    return bool(mask & _NS_FULL_SCREEN)
 
 
 def content_aspect(handle: int) -> tuple[float, float] | None:
