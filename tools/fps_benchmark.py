@@ -83,7 +83,7 @@ def main_cli(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     size = tuple(args.size) if args.size else None
     print(f"machine: {machine()}")
-    print(f"window: {size or 'default 1040 x 760'}\n")
+    print(f"window: {size or 'default 690 x 736'}\n")
     for quality in ("auto", "low", "high"):
         print(f"--- --quality {quality}")
         print(run(quality, size))
