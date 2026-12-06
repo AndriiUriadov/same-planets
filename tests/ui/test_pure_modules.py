@@ -10,6 +10,7 @@ PURE = (
     "same_planets.ui.quality",
     "same_planets.ui.glow",  # feature 003: NumPy only
     "same_planets.ui.window",  # feature 005: ctypes only
+    "same_planets.ui.axes",  # feature 006: math only
 )
 
 
