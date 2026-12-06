@@ -45,7 +45,7 @@ class QualityProfile:
 class ViewConfig:
     """Presentation parameters. None of them changes game rules, score or the board."""
 
-    # Rotation (FR-031, FR-043)
+    # Rotation (FR-031; feature 006: FR-001 - FR-004, axial tilts in ui/axes.py)
     rotation_period_s: float = 8.0
     view_elevation_deg: float = 18.0
     # Sphere and rings, relative sizes (FR-022, FR-023; feature 003: FR-001, FR-005)
@@ -67,7 +67,8 @@ class ViewConfig:
     hover_glow_width: float = 0.12
     """How far the glow reaches beyond the sphere's edge, as a fraction of the cell side."""
     # Fixed lighting in view space: x right, y up, z toward the viewer (FR-025)
-    light_direction: tuple[float, float, float] = (-0.55, 0.50, 0.67)
+    light_direction: tuple[float, float, float] = (0.55, 0.50, 0.67)
+    """From the upper right, like the axes lean (feature 006: FR-007)."""
     ambient: float = 0.10
     # Move animation, seconds (FR-033)
     vanish_s: float = 0.18

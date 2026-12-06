@@ -3,9 +3,9 @@
 Per diameter the lookup tables are built once: for each pixel of the disc the texture row,
 the base texture column, the Lambert shading and the anti-aliased edge alpha. A frame for a
 rotation phase only shifts the texture columns, so the outline and the lighting cannot move
-(FR-025, FR-030). The rotation axis is vertical on screen unless a tilt is given (feature 004:
-Saturn's axis and rings are turned in the screen plane); the view is slightly from above
-(FR-043). NumPy only, no pygame.
+(FR-025, FR-030). The rotation axis is vertical on screen unless an orientation is given
+(feature 004: tilt in the screen plane and elevation toward the viewer; feature 006: every planet
+has its own, see ``ui/axes.py``). NumPy only, no pygame.
 """
 
 from __future__ import annotations

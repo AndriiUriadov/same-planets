@@ -1,5 +1,5 @@
-"""Sphere projection: round outline, fixed lighting, rotation about a vertical axis
-(FR-025, FR-030, FR-043, FR-048)."""
+"""Sphere projection: round outline, fixed lighting, rotation about a vertical axis unless a tilt
+is given (FR-025, FR-030, FR-043, FR-048; features 004, 006)."""
 
 import numpy as np
 import pytest
@@ -52,12 +52,21 @@ def test_lighting_is_shaded_not_flat():
     assert lit.max() - lit.min() > 100  # terminator: lit side bright, far side dark
 
 
-def test_light_comes_from_upper_left():
+def test_light_comes_from_upper_right():  # feature 006: FR-007
     m = maps(64)
     frame = m.frame(np.full((TEX_H, TEX_W, 3), 200, dtype=np.uint8), 0.0, True)
-    upper_left = frame[16, 16, :3].mean()
-    lower_right = frame[48, 48, :3].mean()
-    assert upper_left > lower_right
+    lit = frame[..., :3].mean(axis=-1)
+    disc = frame[..., 3] == 255
+    half = 32
+    quarters = {
+        "upper left": (slice(0, half), slice(0, half)),
+        "upper right": (slice(0, half), slice(half, 64)),
+        "lower left": (slice(half, 64), slice(0, half)),
+        "lower right": (slice(half, 64), slice(half, 64)),
+    }
+    means = {name: lit[q][disc[q]].mean() for name, q in quarters.items()}
+    brightest = means.pop("upper right")
+    assert all(brightest > other for other in means.values()), means
 
 
 @pytest.mark.parametrize("bilinear", [False, True])
@@ -131,7 +140,7 @@ def test_tilt_keeps_the_outline():  # FR-007, SC-005
     assert np.array_equal(tilted(64, **SATURN).alpha, maps(64).alpha)
 
 
-def test_tilt_keeps_the_lighting():  # FR-009: light stays upper left, not turned with the planet
+def test_tilt_keeps_the_lighting():  # FR-009: light stays upper right, not turned with the planet
     texture = np.full((TEX_H, TEX_W, 3), 200, dtype=np.uint8)
     plain, tilt = maps(64), tilted(64, **SATURN)
     assert np.array_equal(plain.frame(texture, 0.0, False), tilt.frame(texture, 0.3, False))

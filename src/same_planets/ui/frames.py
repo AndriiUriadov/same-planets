@@ -4,12 +4,12 @@ Frames are made on demand and kept in a least-recently-used cache with a memory 
 rotation phase is quantised to the quality profile's positions per turn; a diameter change
 (window resize) drops everything. Saturn's frame is cell-sized: back ring layer, sphere, front
 ring layer (FR-023); the ring layers are built once per size and do not depend on the phase.
-Saturn is drawn tilted, axis and rings together (feature 004); the other planets are not.
+Every planet is drawn about its own tilted axis (feature 006, ``ui/axes.py``); Saturn's rings are
+tilted together with its axis (feature 004).
 """
 
 from __future__ import annotations
 
-import math
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 
@@ -18,19 +18,10 @@ import pygame
 
 from same_planets.config import QualityProfile, ViewConfig
 from same_planets.core.types import PlanetType
+from same_planets.ui.axes import Orientation, body_orientation
 from same_planets.ui.sphere import SphereMaps, prefilter, ring_layers, target_width
 
 _DEFAULT_VIEW = ViewConfig()
-
-type Orientation = tuple[float, float | None]
-"""Tilt in the screen plane and viewing elevation, degrees; ``None`` means the view's own."""
-
-
-def body_orientation(kind: PlanetType, view: ViewConfig = _DEFAULT_VIEW) -> Orientation:
-    """How a planet is turned: Saturn tilted with its rings (feature 004), the others upright."""
-    if kind is PlanetType.SATURN:
-        return view.saturn_tilt_deg, math.degrees(math.asin(view.saturn_ring_openness))
-    return 0.0, None
 
 
 def to_surface(pixels: np.ndarray) -> pygame.Surface:

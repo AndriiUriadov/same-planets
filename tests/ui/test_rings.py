@@ -10,7 +10,8 @@ import pytest
 
 from same_planets.config import QualityProfile, ViewConfig
 from same_planets.core.types import PlanetType
-from same_planets.ui.frames import FrameCache, body_orientation
+from same_planets.ui.axes import body_orientation
+from same_planets.ui.frames import FrameCache
 from same_planets.ui.sphere import ring_layers
 
 VIEW = ViewConfig()

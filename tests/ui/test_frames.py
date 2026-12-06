@@ -6,7 +6,8 @@ import pytest
 
 from same_planets.config import QualityProfile, ViewConfig
 from same_planets.core.types import PlanetType
-from same_planets.ui.frames import FrameCache, body_orientation, reference_frame_maker
+from same_planets.ui.axes import body_orientation
+from same_planets.ui.frames import FrameCache, reference_frame_maker
 from same_planets.ui.sphere import SphereMaps
 
 VIEW = ViewConfig()
@@ -100,7 +101,7 @@ def test_prefiltered_levels_are_reused_across_resizes():
     assert frames._textures[PlanetType.EARTH] is first
 
 
-# ---------------------------------------------------------------- orientation by kind (feature 004)
+# ------------------------------------------------- orientation by kind (features 004 and 006)
 
 
 def rgba(surface):
@@ -110,20 +111,19 @@ def rgba(surface):
     return np.dstack([rgb, alpha])
 
 
-def test_only_saturn_is_tilted():  # FR-001, FR-010
-    tilt, elevation = body_orientation(PlanetType.SATURN, VIEW)
-    assert tilt == 45.0 and abs(elevation - 23.578) < 0.01
-    for kind in PlanetType:
-        if kind is not PlanetType.SATURN:
-            assert body_orientation(kind, VIEW) == (0.0, None), kind
+def test_every_kind_has_its_own_orientation():  # feature 006: FR-001, FR-002
+    orientations = {kind: body_orientation(kind, VIEW) for kind in PlanetType}
+    assert len(set(orientations.values())) == len(PlanetType)
+    frames = cache(diameter=16)  # all textures have one size: one table per orientation
+    assert {orientation for _, orientation in frames._maps} == set(orientations.values())
 
 
-def test_cache_draws_saturn_tilted_and_the_others_as_before():  # FR-002, FR-010
+def test_cache_draws_every_kind_with_its_orientation():  # feature 006: FR-001, FR-002
     frames = cache(diameter=16)  # no ring strip: Saturn's frame is the bare sphere
     tex = textures()
-    for kind in (PlanetType.EARTH, PlanetType.JUPITER, PlanetType.SATURN):
+    for kind in (PlanetType.EARTH, PlanetType.JUPITER, PlanetType.SATURN, PlanetType.NEPTUNE):
         maps = SphereMaps(16, 64, 128, VIEW, *body_orientation(kind, VIEW))
         expected = maps.frame(tex[kind], 0.0, PROFILE.bilinear)
         assert np.array_equal(rgba(frames.get(kind, 0.0)), expected), kind
-    plain = SphereMaps(16, 64, 128, VIEW).frame(tex[PlanetType.SATURN], 0.0, PROFILE.bilinear)
-    assert not np.array_equal(rgba(frames.get(PlanetType.SATURN, 0.0)), plain)
+    plain = SphereMaps(16, 64, 128, VIEW).frame(tex[PlanetType.EARTH], 0.0, PROFILE.bilinear)
+    assert not np.array_equal(rgba(frames.get(PlanetType.EARTH, 0.0)), plain)
