@@ -29,9 +29,19 @@ def session():
     return Session(seed=42, quality="high")
 
 
-def press_count(session, k):
-    pos = session.layout.planet_button_rect(k).center
+def click(session, pos):
     session.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pos))
+
+
+def open_menu(session):
+    if not session.menu_open:
+        click(session, session.layout.menu_button.center)
+
+
+def press_count(session, k):
+    """Choose ``k`` in the menu (feature 005: the selector moved from the side panel)."""
+    open_menu(session)
+    click(session, session.layout.planet_button_rect(k).center)
 
 
 def settle(session):
@@ -90,11 +100,8 @@ def test_choosing_after_the_game_ended(session):
 
 
 def test_choosing_closes_the_seed_input(session):
-    session.handle_event(
-        pygame.event.Event(
-            pygame.MOUSEBUTTONDOWN, button=1, pos=session.layout.areas["seed_input"].center
-        )
-    )
+    open_menu(session)
+    click(session, session.layout.menu_items["seed_input"].center)
     session.handle_event(pygame.event.Event(pygame.KEYDOWN, key=ord("9"), unicode="9", mod=0))
     assert session.seed_input.focused
     press_count(session, 3)
@@ -114,11 +121,8 @@ def test_buttons_ignored_during_a_move_animation(session):  # FR-012
 
 def test_language_toggle_keeps_the_count(session):
     press_count(session, 4)
-    session.handle_event(
-        pygame.event.Event(
-            pygame.MOUSEBUTTONDOWN, button=1, pos=session.layout.areas["language"].center
-        )
-    )
+    open_menu(session)
+    click(session, session.layout.menu_items["language_en"].center)
     assert session.language is Language.EN
     assert session.game.planet_count == 4
 
@@ -155,8 +159,8 @@ def test_drawing_with_every_count(session):
 
 
 def click_area(session, name):
-    pos = session.layout.areas[name].center
-    session.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pos))
+    open_menu(session)
+    click(session, session.layout.menu_items[name].center)
 
 
 def type_seed(session, digits):

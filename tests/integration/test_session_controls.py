@@ -23,9 +23,16 @@ def session():
     return Session(seed=42, quality="high")
 
 
-def click_area(session, name):
-    pos = session.layout.areas[name].center
+def click(session, pos):
     session.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pos))
+
+
+def click_area(session, name):
+    """Open the menu if it is closed and click one of its controls (feature 005: the side panel
+    moved into the menu; the expected results are those of version 0.4.0, SC-006)."""
+    if not session.menu_open:
+        click(session, session.layout.menu_button.center)
+    click(session, session.layout.menu_items[name].center)
 
 
 def press(session, key, unicode=""):
@@ -102,7 +109,7 @@ def test_escape_and_outside_click_discard_typing(session):
     assert not session.seed_input.focused and session.seed_input.text == ""
     click_area(session, "seed_input")
     press(session, ord("8"), "8")
-    click_area(session, "title")  # click elsewhere
+    click(session, session.layout.status_text.center)  # click outside the menu
     assert not session.seed_input.focused and session.seed_input.text == ""
     assert session.game == before
 
@@ -118,12 +125,12 @@ def test_language_toggle_changes_only_texts(session):  # FR-044
     make_moves(session, 1)
     before = session.game
     assert session.language is Language.UK
-    click_area(session, "language")
+    click_area(session, "language_en")
     assert session.language is Language.EN
     assert session.game == before
     surface = pygame.Surface(session.layout.window)
     session.draw(surface)
-    click_area(session, "language")
+    click_area(session, "language_uk")
     assert session.language is Language.UK
 
 

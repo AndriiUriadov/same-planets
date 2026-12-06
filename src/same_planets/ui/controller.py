@@ -1,4 +1,5 @@
-"""Turning pygame events into game intents (contracts/ui.md "Ввід").
+"""Turning pygame events into game intents (contracts/ui.md "Ввід"; feature 005: the status bar,
+the menu, the summary buttons and the N, R keys).
 
 Intents are small immutable values; the session decides what to do with them.
 """
@@ -13,8 +14,10 @@ from same_planets.core.types import Cell
 from same_planets.ui.layout import Layout, Point
 
 LEFT_BUTTON = 1
-PANEL_CONTROLS = ("new_game", "replay", "language", "seed_input")
 _ENTER_KEYS = (pygame.K_RETURN, pygame.K_KP_ENTER)
+_KEY_ACTIONS = {pygame.K_n: "new_game", pygame.K_r: "replay"}
+_SCANCODE_ACTIONS = {pygame.KSCAN_N: "new_game", pygame.KSCAN_R: "replay"}
+"""Physical keys, so N and R also work with a non-Latin keyboard layout."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,22 +45,34 @@ class Resize:
 
 
 @dataclass(frozen=True, slots=True)
+class ToggleMenu:
+    """The menu button or Esc: open the menu, or close it if it is open (feature 005, FR-003)."""
+
+
+@dataclass(frozen=True, slots=True)
+class CloseMenu:
+    """A click outside the open menu (feature 005, FR-004)."""
+
+
+@dataclass(frozen=True, slots=True)
 class Press:
-    """A left click on a panel control: one of ``PANEL_CONTROLS``."""
+    """A menu control (``new_game``, ``replay``, ``seed_input``, ``language_uk``,
+    ``language_en``), a summary button (``summary_new_game``, ``summary_replay``) or the N, R
+    keys (``new_game``, ``replay``)."""
 
     control: str
 
 
 @dataclass(frozen=True, slots=True)
 class ChoosePlanetCount:
-    """A left click on the planet count button ``count`` (feature 002, FR-001)."""
+    """A left click on the planet count button ``count`` in the menu (feature 002, FR-001)."""
 
     count: int
 
 
 @dataclass(frozen=True, slots=True)
 class ClickElsewhere:
-    """A left click on nothing interactive (still closes the seed input)."""
+    """A left click inside the open menu but on no control (closes the seed input)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,36 +90,35 @@ class SeedSubmit:
     pass
 
 
-@dataclass(frozen=True, slots=True)
-class SeedCancel:
-    pass
-
-
 type Intent = (
     Quit
     | PlayCell
     | MovePointer
     | Resize
+    | ToggleMenu
+    | CloseMenu
     | Press
     | ChoosePlanetCount
     | ClickElsewhere
     | SeedText
     | SeedBackspace
     | SeedSubmit
-    | SeedCancel
 )
 
 
 def intent_for(
     event: pygame.event.Event,
     layout: Layout,
+    menu_open: bool = False,
+    summary_visible: bool = False,
     seed_focused: bool = False,
     locked: bool = False,
 ) -> Intent | None:
     """The intent behind ``event``, or ``None`` if the event means nothing to the game.
 
-    While ``locked`` (a move is being animated) every click and key press is dropped; only
-    quitting and pointer tracking get through (FR-014, FR-015).
+    While ``locked`` (a move is being animated) every click and every key except Esc is dropped;
+    quitting, pointer tracking and resizing get through (FR-014, FR-015; feature 005, FR-009 and
+    constitution III: clicks are ignored during a move, the menu opens and closes with Esc only).
     """
     if event.type == pygame.QUIT:
         return Quit()
@@ -114,26 +128,39 @@ def intent_for(
         return MovePointer(None)
     if event.type == pygame.VIDEORESIZE:
         return Resize((event.w, event.h))
+    if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+        return ToggleMenu()
     if locked:
         return None
     if event.type == pygame.MOUSEBUTTONDOWN and event.button == LEFT_BUTTON:
-        cell = layout.cell_at(event.pos)
-        if cell is not None:
-            return PlayCell(cell)
-        count = layout.planet_count_at(event.pos)
-        if count is not None:
-            return ChoosePlanetCount(count)
-        area = layout.area_at(event.pos)
-        if area in PANEL_CONTROLS:
-            return Press(area)
-        return ClickElsewhere()
-    if event.type == pygame.KEYDOWN and seed_focused:
+        return _click(event.pos, layout, menu_open, summary_visible)
+    if event.type == pygame.KEYDOWN:
+        return _key(event, seed_focused)
+    return None
+
+
+def _click(point: Point, layout: Layout, menu_open: bool, summary_visible: bool) -> Intent | None:
+    control = layout.control_at(point, menu_open, summary_visible)
+    if control == "menu":
+        return ToggleMenu()
+    if menu_open:
+        if control is not None and control.startswith("planets:"):
+            return ChoosePlanetCount(int(control.split(":")[1]))
+        if control is not None:
+            return Press(control)
+        return ClickElsewhere() if layout.menu.contains(point) else CloseMenu()
+    if control is not None:
+        return Press(control)
+    cell = layout.cell_at(point)
+    return PlayCell(cell) if cell is not None else None
+
+
+def _key(event: pygame.event.Event, seed_focused: bool) -> Intent | None:
+    if seed_focused:
         if event.key in _ENTER_KEYS:
             return SeedSubmit()
-        if event.key == pygame.K_ESCAPE:
-            return SeedCancel()
         if event.key == pygame.K_BACKSPACE:
             return SeedBackspace()
-        if event.unicode:
-            return SeedText(event.unicode)
-    return None
+        return SeedText(event.unicode) if event.unicode else None
+    action = _KEY_ACTIONS.get(event.key) or _SCANCODE_ACTIONS.get(getattr(event, "scancode", -1))
+    return Press(action) if action is not None else None

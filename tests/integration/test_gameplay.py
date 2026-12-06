@@ -59,7 +59,7 @@ def test_clicks_that_are_not_moves_change_nothing():  # A07
     click(session, first_cell(before.board, with_group=False))  # single planet
     click(session, first_cell(before.board, with_group=True), button=3)  # right button
     click(session, first_cell(before.board, with_group=True), button=2)  # middle button
-    outside = (session.layout.panel.x + 5, session.layout.panel.y + 5)
+    outside = session.layout.status_text.center  # feature 005: no side panel
     session.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=outside))
     assert session.game == before
 

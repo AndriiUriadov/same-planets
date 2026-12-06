@@ -74,8 +74,8 @@ def test_no_rotation_without_a_group_under_the_pointer(session, where):  # FR-02
         pointer = centre(session, Cell(col, len(board.columns[col])))
     elif where == "single":
         pointer = centre(session, single_cell(session))
-    elif where == "panel":
-        pointer = session.layout.panel.center
+    elif where == "panel":  # feature 005: the status bar instead of the side panel
+        pointer = session.layout.status_text.center
     elif where == "outside":
         pointer = (-10, -10)
     else:

@@ -21,9 +21,10 @@ def test_default_is_ukrainian_and_toggle_alternates():
     assert Language.EN.other() is Language.UK
 
 
-def test_language_button_names_the_other_language():
-    assert text(Language.UK, "language") == "English"
-    assert text(Language.EN, "language") == "Українська"
+def test_language_buttons_name_each_language_in_itself():  # feature 005: two buttons in the menu
+    for language in Language:
+        assert text(language, "language_uk") == "Українська"
+        assert text(language, "language_en") == "English"
 
 
 def test_unknown_key_raises():

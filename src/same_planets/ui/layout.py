@@ -1,5 +1,9 @@
-"""Window layout and hit testing (FR-001, FR-022, FR-035, FR-038).
+"""Window layout and hit testing (FR-001, FR-022, FR-038; feature 005: FR-001 – FR-003, FR-005,
+FR-008, FR-012, FR-013).
 
+The window holds a square field and a status bar under it; the menu opens over the field
+above the menu button, and the game summary sits in the middle of the field. Everything is
+scaled from the approved mock-up (690 x 736 window, 65 px cells) and centred in the window.
 Pure arithmetic, no pygame: ``cell_at`` is the exact inverse of ``cell_rect``, so drawing and
 hovering cannot disagree.
 """
@@ -13,37 +17,52 @@ from same_planets.core.types import BOARD_COLS, BOARD_ROWS, Cell
 
 type Point = tuple[int, int]
 
-PANEL_AREAS: tuple[str, ...] = (
-    "title",
-    "score",
-    "potential",
-    "remaining",
-    "seed",
-    "seed_input",
-    "message",
-    "planets_label",
-    "planets",
+# Reference geometry of the mock-up, in pixels at a 65 px cell (research R-01).
+_REF_CELL = 65
+_REF_WINDOW = (690, 736)
+_MARGIN = 20
+_STATUS_H = 46
+_MENU_BUTTON = 36
+_STATUS_GAP = 12
+_MENU_W, _MENU_H = 340, 418
+_MENU_PAD = 18
+_MENU_ABOVE_BUTTON = 8
+_FONT = 17
+_SUMMARY_W = 0.74  # of the field side
+_SUMMARY_H = 250
+_SUMMARY_BUTTON_W, _SUMMARY_BUTTON_H = 170, 40
+_SUMMARY_BUTTON_GAP, _SUMMARY_BOTTOM = 16, 26
+
+MENU_ITEMS: tuple[str, ...] = (
     "new_game",
     "replay",
-    "language",
+    "seed_label",
+    "seed_input",
+    "seed_error",
+    "planets_label",
+    "planets",
+    "language_label",
+    "language_uk",
+    "language_en",
+    "close_hint",
 )
-"""Panel elements from top to bottom (contracts/ui.md "Склад екрана")."""
+"""Menu areas from top to bottom (contracts/ui.md of feature 005)."""
 
-_AREA_WEIGHTS: dict[str, float] = {
-    "title": 1.4,
-    "score": 1.0,
-    "potential": 1.0,
-    "remaining": 1.0,
-    "seed": 1.0,
-    "seed_input": 1.0,
-    "message": 1.8,
-    "planets_label": 1.0,
-    "planets": 1.0,
-    "new_game": 1.0,
-    "replay": 1.0,
-    "language": 1.0,
+# (top, bottom) of each menu row in mock-up pixels from the top of the menu; the two language
+# buttons share a row and are split in ``compute_layout``.
+_MENU_ROWS: dict[str, tuple[int, int]] = {
+    "new_game": (18, 56),
+    "replay": (66, 104),
+    "seed_label": (124, 142),
+    "seed_input": (148, 184),
+    "seed_error": (186, 222),  # two lines: the message is longer than the menu is wide
+    "planets_label": (230, 248),
+    "planets": (254, 292),
+    "language_label": (312, 330),
+    "language": (336, 372),
+    "close_hint": (386, 404),
 }
-_GAP_WEIGHT = 0.2
+_MENU_CONTROLS = ("new_game", "replay", "seed_input", "language_uk", "language_en")
 _DEFAULT_VIEW = ViewConfig()
 
 
@@ -85,11 +104,20 @@ class Layout:
     field: Rect
     cell_size: int
     sphere_diameter: int
-    panel: Rect
-    areas: dict[str, Rect] = field(compare=False)
+    status: Rect
+    """The status bar under the field."""
+    status_text: Rect
+    """Left part of the status bar, for the score line or the launch notices."""
+    menu_button: Rect
+    menu: Rect
+    """The menu panel when open: over the field, above the menu button."""
+    menu_items: dict[str, Rect] = field(compare=False)
     summary: Rect
+    summary_text: Rect
+    """Upper part of the summary, for its lines; the buttons sit below it."""
+    summary_buttons: dict[str, Rect] = field(compare=False)
     font_px: int
-    """Base text size in pixels for the panel."""
+    """Base text size in pixels."""
 
     def cell_rect(self, cell: Cell) -> Rect:
         size = self.cell_size
@@ -108,11 +136,11 @@ class Layout:
         return Cell(col, row)
 
     def planet_button_rect(self, count: int) -> Rect:
-        """The button choosing ``count`` planet types: the ``planets`` area split into equal
+        """The menu button choosing ``count`` planet types: the ``planets`` row split into equal
         buttons for MIN ... MAX_PLANET_COUNT with gaps between them (feature 002, FR-001)."""
         if not MIN_PLANET_COUNT <= count <= MAX_PLANET_COUNT:
             raise ValueError(f"no button for {count} planet types")
-        area = self.areas["planets"]
+        area = self.menu_items["planets"]
         buttons = MAX_PLANET_COUNT - MIN_PLANET_COUNT + 1
         gap = max(4, area.w // 40)
         width = (area.w - gap * (buttons - 1)) // buttons
@@ -121,21 +149,34 @@ class Layout:
         return Rect(area.x + offset + index * (width + gap), area.y, width, area.h)
 
     def planet_count_at(self, point: Point) -> int | None:
-        """The planet count of the button under ``point``; ``None`` in gaps and elsewhere."""
-        if not self.areas["planets"].contains(point):
+        """The planet count of the menu button under ``point``; ``None`` in gaps and elsewhere."""
+        if not self.menu_items["planets"].contains(point):
             return None
         for count in range(MIN_PLANET_COUNT, MAX_PLANET_COUNT + 1):
             if self.planet_button_rect(count).contains(point):
                 return count
         return None
 
-    def area_at(self, point: Point) -> str | None:
-        """The panel area under ``point``; the gaps between planet count buttons belong to none."""
-        for name in PANEL_AREAS:
-            if self.areas[name].contains(point):
-                if name == "planets" and self.planet_count_at(point) is None:
-                    return None
-                return name
+    def control_at(self, point: Point, menu_open: bool, summary_visible: bool) -> str | None:
+        """The control under ``point``: ``"menu"`` (the menu button), a menu control or
+        ``"planets:k"`` while the menu is open, ``"summary_new_game"`` / ``"summary_replay"``
+        while the summary shows and the menu is closed; otherwise ``None``."""
+        if self.menu_button.contains(point):
+            return "menu"
+        if menu_open:
+            if not self.menu.contains(point):
+                return None
+            count = self.planet_count_at(point)
+            if count is not None:
+                return f"planets:{count}"
+            for name in _MENU_CONTROLS:
+                if self.menu_items[name].contains(point):
+                    return name
+            return None
+        if summary_visible:
+            for name, rect in self.summary_buttons.items():
+                if rect.contains(point):
+                    return f"summary_{name}"
         return None
 
 
@@ -146,45 +187,83 @@ def clamp_window(size: tuple[int, int], view: ViewConfig = _DEFAULT_VIEW) -> tup
 
 def compute_layout(size: tuple[int, int], view: ViewConfig = _DEFAULT_VIEW) -> Layout:
     width, height = clamp_window(size, view)
-    margin = max(12, round(min(width, height) * 0.03))
-    panel_w = min(420, max(240, round(width * 0.30)))
-    avail = min(width - panel_w - 3 * margin, height - 2 * margin)
-    cell_size = max(1, avail // BOARD_COLS)
-    side = cell_size * BOARD_COLS
+    ref_w, ref_h = _REF_WINDOW
+    cell = max(1, min(_REF_CELL * width // ref_w, _REF_CELL * height // ref_h))
 
-    total_w = side + margin + panel_w
-    x0 = max(margin, (width - total_w) // 2)
-    y0 = (height - side) // 2
-    field_rect = Rect(x0, y0, side, side)
-    panel = Rect(field_rect.right + margin, y0, panel_w, side)
+    def px(value: float) -> int:
+        """Mock-up pixels at this cell size."""
+        return max(1, round(value * cell / _REF_CELL))
 
-    diameter = int(cell_size * view.sphere_fraction)
-    diameter -= diameter % 2
+    side = cell * BOARD_COLS
+    margin = px(_MARGIN)
+    status_h = px(_STATUS_H)
+    block_w, block_h = side + 2 * margin, side + 2 * margin + status_h
+    x0, y0 = (width - block_w) // 2, (height - block_h) // 2
+    field_rect = Rect(x0 + margin, y0 + margin, side, side)
 
-    weights = [_AREA_WEIGHTS[name] for name in PANEL_AREAS]
-    unit = panel.h / (sum(weights) + _GAP_WEIGHT * (len(weights) - 1))
-    areas: dict[str, Rect] = {}
-    cursor = float(panel.y)
-    for name, weight in zip(PANEL_AREAS, weights, strict=True):
-        top = int(cursor)
-        bottom = int(cursor + weight * unit)
-        areas[name] = Rect(panel.x, top, panel.w, max(1, bottom - top))
-        cursor += (weight + _GAP_WEIGHT) * unit
-
-    summary = Rect(
-        field_rect.x + side // 10,
-        field_rect.y + side * 3 // 10,
-        side * 8 // 10,
-        side * 4 // 10,
+    status = Rect(field_rect.x, field_rect.bottom + margin // 2, side, status_h)
+    button_side = px(_MENU_BUTTON)
+    menu_button = Rect(
+        status.right - button_side,
+        status.y + (status_h - button_side) // 2,
+        button_side,
+        button_side,
     )
-    font_px = max(11, min(round(unit * 0.38), round(panel_w / 16), 28))
+    status_text = Rect(status.x, status.y, status.w - button_side - px(_STATUS_GAP), status_h)
+
+    menu_w, menu_h = px(_MENU_W), px(_MENU_H)
+    menu = Rect(
+        field_rect.right - menu_w, menu_button.y - px(_MENU_ABOVE_BUTTON) - menu_h, menu_w, menu_h
+    )
+    pad = px(_MENU_PAD)
+    inner_w = menu_w - 2 * pad
+
+    def row(top: int, bottom: int) -> tuple[int, int]:
+        y = menu.y + round(top * cell / _REF_CELL)
+        return y, menu.y + round(bottom * cell / _REF_CELL) - y
+
+    items: dict[str, Rect] = {}
+    for name, (top, bottom) in _MENU_ROWS.items():
+        y, h = row(top, bottom)
+        if name == "language":
+            gap = px(8)
+            half = (inner_w - gap) // 2
+            items["language_uk"] = Rect(menu.x + pad, y, half, h)
+            items["language_en"] = Rect(menu.x + pad + half + gap, y, half, h)
+        else:
+            items[name] = Rect(menu.x + pad, y, inner_w, h)
+
+    summary_w, summary_h = round(side * _SUMMARY_W), px(_SUMMARY_H)
+    summary = Rect(
+        field_rect.x + (side - summary_w) // 2,
+        field_rect.y + (side - summary_h) // 2,
+        summary_w,
+        summary_h,
+    )
+    button_w, button_h = px(_SUMMARY_BUTTON_W), px(_SUMMARY_BUTTON_H)
+    gap = px(_SUMMARY_BUTTON_GAP)
+    buttons_y = summary.bottom - px(_SUMMARY_BOTTOM) - button_h
+    centre = summary.x + summary.w // 2
+    summary_buttons = {
+        "new_game": Rect(centre - gap // 2 - button_w, buttons_y, button_w, button_h),
+        "replay": Rect(centre + gap - gap // 2, buttons_y, button_w, button_h),
+    }
+
+    diameter = int(cell * view.sphere_fraction)
+    diameter -= diameter % 2
+    font_px = max(11, min(28, px(_FONT)))
     return Layout(
         window=(width, height),
         field=field_rect,
-        cell_size=cell_size,
+        cell_size=cell,
         sphere_diameter=diameter,
-        panel=panel,
-        areas=areas,
+        status=status,
+        status_text=status_text,
+        menu_button=menu_button,
+        menu=menu,
+        menu_items=items,
         summary=summary,
+        summary_text=Rect(summary.x, summary.y, summary.w, buttons_y - px(6) - summary.y),
+        summary_buttons=summary_buttons,
         font_px=font_px,
     )

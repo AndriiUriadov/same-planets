@@ -60,11 +60,25 @@ def test_twenty_fast_clicks_make_exactly_one_move(session):  # SC-004, A13
     assert session.game.moves == 1
 
 
-@pytest.mark.parametrize("control", ["new_game", "replay", "language", "seed_input"])
-def test_panel_controls_are_ignored_while_animating(session, control):  # FR-014
+@pytest.mark.parametrize(
+    "control", ["new_game", "replay", "language_en", "seed_input", "menu", "key_n", "key_r"]
+)
+def test_controls_are_ignored_while_animating(session, control):  # FR-014; feature 005, FR-009
     click(session, cell_pos(session, min(largest(session))))
     state, language = session.game, session.language
-    click(session, session.layout.areas[control].center)
+    if control == "menu":
+        click(session, session.layout.menu_button.center)  # a click: ignored, menu stays closed
+        assert not session.menu_open
+    elif control in ("key_n", "key_r"):
+        letter = control[-1]
+        event = pygame.event.Event(pygame.KEYDOWN, key=ord(letter), unicode=letter, mod=0)
+        session.handle_event(event)
+    else:
+        session.handle_event(
+            pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode="", mod=0)
+        )
+        assert session.menu_open  # Esc still opens the menu during the animation
+        click(session, session.layout.menu_items[control].center)
     for ch in "123":
         session.handle_event(pygame.event.Event(pygame.KEYDOWN, key=ord(ch), unicode=ch, mod=0))
     session.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, unicode="", mod=0))

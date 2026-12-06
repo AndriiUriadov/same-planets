@@ -78,9 +78,13 @@ class ViewConfig:
     max_dt_s: float = 0.25
     # Frame cache budget (research R-06)
     frame_cache_bytes: int = 128 * 1024 * 1024
-    # Window, logical pixels
-    window_size: tuple[int, int] = (1040, 760)
-    min_window_size: tuple[int, int] = (720, 540)
+    # Window, logical pixels (feature 005: field with a status bar, research R-01)
+    window_size: tuple[int, int] = (690, 736)
+    """Default window: 65 px cells."""
+    min_window_size: tuple[int, int] = (457, 487)
+    """Smallest window: 43 px cells (FR-013)."""
+    window_aspect: tuple[int, int] = (690, 736)
+    """Width : height the window keeps when resized (FR-011)."""
     # Start-up calibration (FR-046, research R-08)
     calibration_budget_s: float = 0.005
     calibration_limit_s: float = 0.010

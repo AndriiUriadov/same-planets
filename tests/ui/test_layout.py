@@ -1,12 +1,14 @@
-"""Window layout and hit testing for the typical window (FR-001, FR-022, SC-009)."""
+"""Window layout for the default window: square field, status bar, menu, summary, hit testing
+(FR-001, FR-022, SC-009; feature 005: FR-001 – FR-003, FR-005, FR-008, SC-001)."""
 
 import itertools
 
 from same_planets.config import ViewConfig
 from same_planets.core.types import BOARD_COLS, BOARD_ROWS, Cell
-from same_planets.ui.layout import PANEL_AREAS, Rect, compute_layout
+from same_planets.ui.layout import MENU_ITEMS, Rect, compute_layout
 
-TYPICAL = (1040, 760)
+TYPICAL = (690, 736)
+MENU_CONTROLS = ("new_game", "replay", "seed_input", "language_uk", "language_en")
 
 
 def inside(inner: Rect, outer: Rect) -> bool:
@@ -18,24 +20,34 @@ def inside(inner: Rect, outer: Rect) -> bool:
     )
 
 
-def test_field_is_square_grid_inside_window():
+def test_default_window_and_sizes():  # feature 005: research R-01
+    view = ViewConfig()
+    assert view.window_size == (690, 736)
+    assert view.min_window_size == (457, 487)
+    assert view.window_aspect == (690, 736)
+    layout = compute_layout(TYPICAL, view)
+    assert (layout.cell_size, layout.sphere_diameter) == (65, 58)
+    assert layout.field == Rect(20, 20, 650, 650)
+
+
+def test_field_status_bar_and_menu_button():  # FR-001, FR-002
     layout = compute_layout(TYPICAL)
     window = Rect(0, 0, *TYPICAL)
-    assert layout.field.w == layout.field.h == layout.cell_size * BOARD_COLS
-    assert layout.cell_size * BOARD_ROWS == layout.field.h
-    assert inside(layout.field, window)
-    assert inside(layout.panel, window)
-    assert not layout.field.intersects(layout.panel)
+    f, status, button = layout.field, layout.status, layout.menu_button
+    assert f.w == f.h == layout.cell_size * BOARD_COLS
+    assert status.y >= f.bottom and (status.x, status.w) == (f.x, f.w)
+    assert inside(status, window) and inside(button, status) and inside(layout.status_text, status)
+    assert button.w == button.h and button.right <= status.right
+    assert button.right >= status.right - 2  # at the right end of the bar
+    assert not layout.status_text.intersects(button)
+    assert not f.intersects(status)
 
 
-def test_panel_areas_inside_panel_and_disjoint():
+def test_field_and_status_bar_proportions():  # SC-001
     layout = compute_layout(TYPICAL)
-    assert set(layout.areas) == set(PANEL_AREAS)
-    for name in PANEL_AREAS:
-        assert inside(layout.areas[name], layout.panel), name
-        assert layout.areas[name].w > 0 and layout.areas[name].h > 0
-    for a, b in itertools.combinations(PANEL_AREAS, 2):
-        assert not layout.areas[a].intersects(layout.areas[b]), (a, b)
+    width, height = TYPICAL
+    assert layout.field.w * layout.field.h >= 0.80 * width * height
+    assert layout.status.h <= 0.10 * height
 
 
 def test_cells_square_and_row_zero_at_bottom():
@@ -78,7 +90,8 @@ def test_cell_at_outside_field_is_none():
         (f.right, f.bottom),
         (-5, -5),
         (TYPICAL[0] - 1, TYPICAL[1] - 1),
-        layout.panel.center,
+        layout.status_text.center,
+        layout.menu_button.center,
     ]:
         assert layout.cell_at(point) is None, point
 
@@ -91,4 +104,52 @@ def test_sphere_diameter_even_and_from_config():
     assert 0 < layout.sphere_diameter <= layout.cell_size * view.sphere_fraction
     assert layout.sphere_diameter >= layout.cell_size * view.sphere_fraction - 2
     assert layout.sphere_diameter >= 0.88 * layout.cell_size  # SC-001 (0.92, even)
-    assert (layout.cell_size, layout.sphere_diameter) == (65, 58)
+
+
+def test_menu_above_the_button_inside_the_window():  # FR-003
+    layout = compute_layout(TYPICAL)
+    menu = layout.menu
+    assert inside(menu, Rect(0, 0, *TYPICAL))
+    assert menu.right == layout.field.right
+    assert menu.bottom <= layout.menu_button.y
+    assert not menu.intersects(layout.status)
+
+
+def test_menu_items_inside_the_menu_and_disjoint():  # FR-005
+    layout = compute_layout(TYPICAL)
+    items = layout.menu_items
+    assert set(items) == set(MENU_ITEMS)
+    for name in MENU_ITEMS:
+        assert inside(items[name], layout.menu), name
+        assert items[name].w > 0 and items[name].h > 0, name
+    for a, b in itertools.combinations(MENU_ITEMS, 2):
+        assert not items[a].intersects(items[b]), (a, b)
+
+
+def test_summary_and_its_buttons():  # FR-008
+    layout = compute_layout(TYPICAL)
+    assert inside(layout.summary, layout.field)
+    assert set(layout.summary_buttons) == {"new_game", "replay"}
+    new_game, replay = layout.summary_buttons["new_game"], layout.summary_buttons["replay"]
+    assert inside(new_game, layout.summary) and inside(replay, layout.summary)
+    assert not new_game.intersects(replay)
+    assert new_game.right <= replay.x  # left to right
+
+
+def test_control_at_depends_on_menu_and_summary():  # FR-003, FR-005, FR-008
+    layout = compute_layout(TYPICAL)
+    states = list(itertools.product([False, True], [False, True]))
+    for menu_open, summary in states:
+        assert layout.control_at(layout.menu_button.center, menu_open, summary) == "menu"
+    for name in MENU_CONTROLS:
+        centre = layout.menu_items[name].center
+        assert layout.control_at(centre, True, False) == name
+        assert layout.control_at(centre, True, True) == name
+        assert layout.control_at(centre, False, False) != name
+    for name, rect in layout.summary_buttons.items():
+        assert layout.control_at(rect.center, False, True) == f"summary_{name}"
+        assert layout.control_at(rect.center, True, True) != f"summary_{name}"
+        assert layout.control_at(rect.center, False, False) is None
+    for menu_open, summary in states:
+        assert layout.control_at(layout.status_text.center, menu_open, summary) is None
+        assert layout.control_at((1, 1), menu_open, summary) is None

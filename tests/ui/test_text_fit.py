@@ -1,4 +1,5 @@
-"""Every interface text fits its area in both languages (FR-044, SC-014)."""
+"""Every interface text fits its area in both languages (FR-044, SC-014; feature 005: SC-002 —
+status bar, menu and summary instead of the side panel)."""
 
 import pygame
 import pytest
@@ -8,13 +9,15 @@ from same_planets.ui.i18n import TEXTS, Language, text
 from same_planets.ui.layout import compute_layout
 from same_planets.ui.renderer import (
     SUMMARY_TITLE_SCALE,
-    TITLE_SCALE,
     control_padding,
+    fit_line,
     fit_wrapped,
+    hint_size,
+    notice_text,
+    status_line,
 )
 
-SIZES = [(720, 540), (1040, 760)]
-WORST = {"score": "99999", "potential": "9604", "remaining": "100", "seed": "4294967295"}
+SIZES = [(457, 487), (690, 736)]  # smallest and default window
 
 
 @pytest.fixture(scope="module")
@@ -30,35 +33,32 @@ def width(fonts, content, size, bold=False):
 
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("language", list(Language))
-def test_panel_texts_fit(fonts, size, language):
+def test_status_line_fits_with_the_worst_numbers(fonts, size, language):  # SC-002
     layout = compute_layout(size)
-    px = layout.font_px
-    areas = layout.areas
-    title = text(language, "title")
-    assert width(fonts, title, round(px * TITLE_SCALE), True) <= areas["title"].w
-    for key, value in WORST.items():
-        label = f"{text(language, key)}: {value}"
-        assert width(fonts, label, px) <= areas[key].w, (language, key)
-    pad = 2 * control_padding(px)
-    for key in ("new_game", "replay", "language"):
-        assert width(fonts, text(language, key), px) <= areas[key].w - pad, (language, key)
-    for content in (text(language, "seed_placeholder"), "4294967295|"):
-        assert width(fonts, content, px) <= areas["seed_input"].w - pad
-    # feature 002: planet count label and buttons (FR-013, FR-014; SC-005)
-    assert width(fonts, text(language, "planets"), px) <= areas["planets_label"].w
-    for k in range(3, 9):
-        rect = layout.planet_button_rect(k)
-        assert width(fonts, str(k), px) <= rect.w - 4
-        assert fonts.get(px).get_height() <= rect.h
+    line = status_line(language, 99999, 9604, 100)
+    font, points = fit_line(fonts, line, layout.status_text.w, layout.font_px)
+    assert points >= 11
+    assert font.size(line)[0] <= layout.status_text.w
+    assert font.get_linesize() <= layout.status_text.h
 
 
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("language", list(Language))
-@pytest.mark.parametrize("key", ["seed_invalid", "seed_cli_invalid", "planets_cli_invalid"])
-def test_messages_wrap_inside_their_area(fonts, size, language, key):
+def test_status_line_without_a_group_shows_a_dash(size, language):
+    line = status_line(language, 0, None, 100)
+    assert f"{text(language, 'potential')}: —" in line
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("language", list(Language))
+@pytest.mark.parametrize(
+    "keys",
+    [("seed_cli_invalid",), ("planets_cli_invalid",), ("seed_cli_invalid", "planets_cli_invalid")],
+)
+def test_launch_notices_fit_the_status_bar(fonts, size, language, keys):  # FR-010
     layout = compute_layout(size)
-    area = layout.areas["message"]
-    font, lines = fit_wrapped(fonts, text(language, key), area, layout.font_px)
+    area = layout.status_text
+    font, lines = fit_wrapped(fonts, notice_text(language, keys), area, layout.font_px)
     assert len(lines) * font.get_linesize() <= area.h
     assert all(font.size(line)[0] <= area.w for line in lines)
     assert font.get_height() >= 10
@@ -66,14 +66,51 @@ def test_messages_wrap_inside_their_area(fonts, size, language, key):
 
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("language", list(Language))
-def test_summary_texts_fit(fonts, size, language):
+def test_menu_texts_fit(fonts, size, language):  # SC-002
+    layout = compute_layout(size)
+    px, hint = layout.font_px, hint_size(layout.font_px)
+    items = layout.menu_items
+    pad = 2 * control_padding(px)
+    for key, key_hint in (("new_game", "N"), ("replay", "R")):
+        room = items[key].w - pad - width(fonts, key_hint, hint) - control_padding(px)
+        assert width(fonts, text(language, key), px) <= room, (language, key)
+        assert fonts.get(px).get_height() <= items[key].h
+    assert width(fonts, f"{text(language, 'seed')}: 4294967295", px) <= items["seed_label"].w
+    for content in (text(language, "seed_placeholder"), "4294967295|"):
+        assert width(fonts, content, px) <= items["seed_input"].w - pad
+    area = items["seed_error"]
+    font, lines = fit_wrapped(fonts, text(language, "seed_invalid"), area, hint)
+    assert len(lines) * font.get_linesize() <= area.h
+    assert all(font.size(line)[0] <= area.w for line in lines)
+    assert width(fonts, text(language, "planets"), px) <= items["planets_label"].w
+    for k in range(3, 9):
+        assert width(fonts, str(k), px) <= layout.planet_button_rect(k).w - 4
+    assert width(fonts, text(language, "language_label"), px) <= items["language_label"].w
+    for key in ("language_uk", "language_en"):
+        assert width(fonts, text(language, key), px) <= items[key].w - pad, (language, key)
+    assert width(fonts, text(language, "menu_close_hint"), hint) <= items["close_hint"].w
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("language", list(Language))
+def test_summary_texts_fit(fonts, size, language):  # SC-002
     layout = compute_layout(size)
     px = layout.font_px
-    box = layout.summary.w
+    box = layout.summary_text
     for key in ("won_title", "no_moves_title"):
-        assert width(fonts, text(language, key), round(px * SUMMARY_TITLE_SCALE), True) <= box
+        assert width(fonts, text(language, key), round(px * SUMMARY_TITLE_SCALE), True) <= box.w
     for key, value in (("final_score", "99999"), ("remaining", "100"), ("clear_bonus", "1000")):
-        assert width(fonts, f"{text(language, key)}: {value}", px) <= box
+        assert width(fonts, f"{text(language, key)}: {value}", px) <= box.w
+    rows = (
+        fonts.get(round(px * SUMMARY_TITLE_SCALE), True).get_linesize()
+        + 3 * fonts.get(px).get_linesize()
+    )
+    assert rows <= box.h  # title and up to three lines (won: score, left, bonus)
+    hint, pad = hint_size(px), control_padding(px)
+    for key, label, key_hint in (("new_game", "new_game", "N"), ("replay", "replay_short", "R")):
+        button = layout.summary_buttons[key]
+        room = button.w - 3 * pad - width(fonts, key_hint, hint)
+        assert width(fonts, text(language, label), px) <= room, (language, key)
 
 
 def test_font_has_every_letter(fonts):
@@ -82,19 +119,8 @@ def test_font_has_every_letter(fonts):
     def bitmap(ch):
         return pygame.image.tobytes(font.render(ch, True, (255, 255, 255), (0, 0, 0)), "RGB")
 
-    missing_glyph = bitmap("\ue000")  # private-use code point: drawn as the placeholder box
+    missing_glyph = bitmap("")  # private-use code point: drawn as the placeholder box
     letters = {ch for texts in TEXTS.values() for value in texts.values() for ch in value}
-    letters |= set("0123456789|:")
+    letters |= set("0123456789|:·—")
     for ch in sorted(letters - {" "}):
         assert bitmap(ch) != missing_glyph, repr(ch)
-
-
-@pytest.mark.parametrize("size", SIZES)
-@pytest.mark.parametrize("language", list(Language))
-def test_two_launch_notices_fit_together(fonts, size, language):  # feature 002 FR-011
-    layout = compute_layout(size)
-    area = layout.areas["message"]
-    paragraphs = [text(language, k) for k in ("seed_cli_invalid", "planets_cli_invalid")]
-    font, lines = fit_wrapped(fonts, paragraphs, area, layout.font_px)
-    assert len(lines) * font.get_linesize() <= area.h
-    assert all(font.size(line)[0] <= area.w for line in lines)

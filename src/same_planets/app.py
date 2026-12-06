@@ -46,6 +46,7 @@ from same_planets.ui.assets import AssetError, Fonts, load_ring, load_textures  
 from same_planets.ui.controller import (  # noqa: E402
     ChoosePlanetCount,
     ClickElsewhere,
+    CloseMenu,
     Intent,
     MovePointer,
     PlayCell,
@@ -53,9 +54,9 @@ from same_planets.ui.controller import (  # noqa: E402
     Quit,
     Resize,
     SeedBackspace,
-    SeedCancel,
     SeedSubmit,
     SeedText,
+    ToggleMenu,
     intent_for,
 )
 from same_planets.ui.frames import FrameCache, reference_frame_maker  # noqa: E402
@@ -100,7 +101,10 @@ class Session:
         self.view = view or ViewConfig()
         self.language = language
         self.notices = notices
-        """Text identifiers of notices shown in the panel (rejected launch values)."""
+        """Text identifiers of rejected launch values, shown in the status bar until the player's
+        first action (feature 005, FR-010)."""
+        self.menu_open = False
+        """The menu over the field (feature 005, FR-003)."""
         self.layout: Layout = compute_layout(size or self.view.window_size, self.view)
         self.game: GameState = new_game(
             random_seed() if seed is None else seed, self.game_config, planet_count
@@ -128,8 +132,17 @@ class Session:
     # ------------------------------------------------------------------ input
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+            self.notices = ()  # the player's first action hides the launch notices (FR-010)
         locked = self.view_phase is not ViewPhase.IDLE
-        intent = intent_for(event, self.layout, self.seed_input.focused, locked)
+        intent = intent_for(
+            event,
+            self.layout,
+            self.menu_open,
+            self.summary_visible,
+            self.seed_input.focused,
+            locked,
+        )
         if intent is not None:
             self.apply(intent)
 
@@ -140,16 +153,30 @@ class Session:
             self.set_pointer(intent.pos)
         elif isinstance(intent, Resize):
             self.resize(intent.size)
+        elif isinstance(intent, ToggleMenu):
+            if self.menu_open:
+                self.close_menu()
+            else:
+                self.open_menu()
+        elif isinstance(intent, CloseMenu):
+            self.close_menu()
         elif isinstance(intent, PlayCell | Press | ChoosePlanetCount | ClickElsewhere):
             self._click(intent)
         elif isinstance(intent, SeedText):
             self.seed_input.type(intent.chars)
         elif isinstance(intent, SeedBackspace):
             self.seed_input.backspace()
-        elif isinstance(intent, SeedCancel):
-            self.seed_input.cancel()
         elif isinstance(intent, SeedSubmit):
             self.submit_seed()
+
+    def open_menu(self) -> None:
+        self.menu_open = True
+        self.hovered = frozenset()
+
+    def close_menu(self) -> None:
+        """Close the menu; unfinished seed typing is dropped (feature 005, FR-004)."""
+        self.menu_open = False
+        self.seed_input.cancel()
 
     def _click(self, intent: PlayCell | Press | ChoosePlanetCount | ClickElsewhere) -> None:
         on_input = isinstance(intent, Press) and intent.control == "seed_input"
@@ -158,15 +185,22 @@ class Session:
         if isinstance(intent, PlayCell):
             self.play(intent.cell)
         elif isinstance(intent, ChoosePlanetCount):
-            self.choose_planet_count(intent.count)
+            if intent.count != self.game.planet_count:
+                self.choose_planet_count(intent.count)
+                self.close_menu()
         elif isinstance(intent, Press):
-            if intent.control == "new_game":
+            control = intent.control
+            if control in ("new_game", "summary_new_game"):
                 self.start_new_game()
-            elif intent.control == "replay":
+                self.close_menu()
+            elif control in ("replay", "summary_replay"):
                 self.replay()
-            elif intent.control == "language":
-                self.language = self.language.other()
-            elif intent.control == "seed_input":
+                self.close_menu()
+            elif control == "language_uk":
+                self.language = Language.UK
+            elif control == "language_en":
+                self.language = Language.EN
+            elif control == "seed_input":
                 self.seed_input.focus()
 
     def resize(self, size: tuple[int, int]) -> None:
@@ -227,9 +261,12 @@ class Session:
         self._begin(restart(self.game))
 
     def submit_seed(self) -> None:
+        """An accepted seed starts its board and closes the menu; a rejected one shows a message
+        under the input and keeps the game and the menu (FR-045; feature 005, FR-004)."""
         seed = self.seed_input.submit()
         if seed is not None:
             self.start_new_game(seed)
+            self.close_menu()
 
     # ------------------------------------------------------------------ frame
 
@@ -248,6 +285,9 @@ class Session:
         advance_rotation(self.sprites, self.hovered, dt, self.view)
 
     def _refresh_hover(self) -> None:
+        if self.menu_open:  # nothing under the menu is highlighted or spun (FR-006)
+            self.hovered = frozenset()
+            return
         cell = self.layout.cell_at(self.pointer) if self.pointer is not None else None
         self.hovered = group_at(self.game.board, cell) if cell is not None else frozenset()
 
@@ -280,9 +320,11 @@ class Session:
             frames=self.frames,
             seed_text=self.seed_input.text,
             seed_focused=self.seed_input.focused,
-            notices=((self.seed_input.error,) if self.seed_input.error else ()) + self.notices,
+            notices=self.notices,
+            seed_error=self.seed_input.error,
             show_summary=self.summary_visible,
             planet_count=self.game.planet_count,
+            menu_open=self.menu_open,
         )
 
     def draw(self, surface: pygame.Surface) -> None:

@@ -60,20 +60,33 @@ def test_both_invalid_give_both_notices(capsys):
     assert len(err_lines) == 2
 
 
-def test_notices_are_shown_and_cleared_by_a_new_game():
+def test_notices_stay_until_the_first_action():  # feature 005, FR-010
     session = launch("--planets", "x")
-    scene = session.scene()
-    assert scene.notices == ("planets_cli_invalid",)
+    assert session.scene().notices == ("planets_cli_invalid",)
     session.draw(pygame.Surface(session.layout.window))
-    session.choose_planet_count(4)
-    assert session.notices == ()
+    session.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=(5, 5), rel=(0, 0), buttons=()))
+    size = session.layout.window
+    session.handle_event(pygame.event.Event(pygame.VIDEORESIZE, size=size, w=size[0], h=size[1]))
+    assert session.scene().notices == ("planets_cli_invalid",)  # pointer and resize do not count
+    session.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LSHIFT, unicode="", mod=0))
+    assert session.scene().notices == ()
 
 
-def test_seed_input_error_comes_first():
+def test_a_click_also_clears_the_notices():  # feature 005, FR-010
+    session = launch("--seed", "abc", "--planets", "x")
+    assert session.scene().notices == ("seed_cli_invalid", "planets_cli_invalid")
+    pos = session.layout.status_text.center
+    session.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pos))
+    assert session.scene().notices == ()
+
+
+def test_seed_error_is_separate_from_the_notices():  # feature 005, FR-010
     session = launch("--planets", "x")
     session.seed_input.focus()
     session.seed_input.submit()  # empty -> error
-    assert session.scene().notices == ("seed_invalid", "planets_cli_invalid")
+    scene = session.scene()
+    assert scene.seed_error == "seed_invalid"
+    assert scene.notices == ("planets_cli_invalid",)
 
 
 @pytest.mark.parametrize(

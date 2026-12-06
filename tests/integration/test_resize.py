@@ -83,4 +83,4 @@ def test_resize_during_a_move_animation(session):
 
 def test_resize_below_minimum_is_clamped(session):
     resize(session, (300, 200))
-    assert session.layout.window == (720, 540)
+    assert session.layout.window == (457, 487)  # feature 005, FR-013

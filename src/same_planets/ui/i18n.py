@@ -22,7 +22,6 @@ DEFAULT_LANGUAGE = Language.UK
 
 TEXTS: dict[Language, dict[str, str]] = {
     Language.UK: {
-        "title": "Same Planets",
         "score": "Рахунок",
         "potential": "Бали за групу",
         "remaining": "Залишилося планет",
@@ -32,7 +31,11 @@ TEXTS: dict[Language, dict[str, str]] = {
         "seed_cli_invalid": "Seed із параметра запуску не прийнято; обрано випадковий",
         "new_game": "Нова гра",
         "replay": "Повтор початкового поля",
-        "language": "English",
+        "replay_short": "Повтор",
+        "language_label": "Мова",
+        "language_uk": "Українська",
+        "language_en": "English",
+        "menu_close_hint": "Esc або клік поза меню — закрити",
         "won_title": "Перемога!",
         "no_moves_title": "Ходів більше немає",
         "final_score": "Підсумковий рахунок",
@@ -44,7 +47,6 @@ TEXTS: dict[Language, dict[str, str]] = {
         ),
     },
     Language.EN: {
-        "title": "Same Planets",
         "score": "Score",
         "potential": "Group points",
         "remaining": "Planets left",
@@ -54,7 +56,11 @@ TEXTS: dict[Language, dict[str, str]] = {
         "seed_cli_invalid": "Launch seed rejected; a random one was used",
         "new_game": "New game",
         "replay": "Replay this board",
-        "language": "Українська",
+        "replay_short": "Replay",
+        "language_label": "Language",
+        "language_uk": "Українська",
+        "language_en": "English",
+        "menu_close_hint": "Esc or click outside to close",
         "won_title": "You won!",
         "no_moves_title": "No moves left",
         "final_score": "Final score",

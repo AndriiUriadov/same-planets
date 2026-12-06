@@ -1,4 +1,5 @@
-"""Drawing the field, the panel and the game summary (FR-021, FR-035).
+"""Drawing the field, the status bar, the menu and the game summary (FR-021, FR-035; feature 005:
+FR-001 – FR-003, FR-005, FR-008, FR-010).
 
 The renderer only reads a ``Scene``; it never changes game state.
 """
@@ -36,14 +37,51 @@ MESSAGE = (240, 176, 120)
 PANEL_TEXT = (214, 219, 234)
 PANEL_DIM = (140, 148, 172)
 OVERLAY = (8, 10, 20, 215)
+MENU_DIM = (8, 10, 20, 150)
+MENU_FILL = (18, 22, 40)
 
-TITLE_SCALE = 1.4
 SUMMARY_TITLE_SCALE = 1.5
+STATUS_SEPARATOR = " · "
+NO_GROUP = "—"
+MIN_STATUS_FONT = 11
 
 
 def control_padding(size: int) -> int:
     """Horizontal padding inside buttons and the seed input for a text size."""
     return max(6, size // 2)
+
+
+def hint_size(size: int) -> int:
+    """Text size of key hints, the menu closing hint and the seed error."""
+    return max(10, size - 2)
+
+
+def status_line(language: Language, score: int, potential: int | None, remaining: int) -> str:
+    """The status bar: score, points for the hovered group (a dash without one), planets left."""
+    points = NO_GROUP if potential is None else str(potential)
+    return STATUS_SEPARATOR.join(
+        [
+            f"{text(language, 'score')}: {score}",
+            f"{text(language, 'potential')}: {points}",
+            f"{text(language, 'remaining')}: {remaining}",
+        ]
+    )
+
+
+def notice_text(language: Language, keys: Sequence[str]) -> str:
+    """Launch notices shown in the status bar, one after another (FR-010)."""
+    return STATUS_SEPARATOR.join(text(language, key) for key in keys)
+
+
+def fit_line(
+    fonts: Fonts, content: str, width: int, size: int, minimum: int = MIN_STATUS_FONT
+) -> tuple[pygame.font.Font, int]:
+    """The largest text size from ``size`` down to ``minimum`` at which ``content`` fits."""
+    for points in range(size, minimum - 1, -1):
+        font = fonts.get(points)
+        if font.size(content)[0] <= width:
+            return font, points
+    return fonts.get(minimum), minimum
 
 
 # Flat colours, used only if no frame cache is given (e.g. lightweight tests).
@@ -79,11 +117,14 @@ class Scene:
     seed_text: str = ""
     seed_focused: bool = False
     notices: tuple[str, ...] = ()
-    """Text identifiers of notices for the player, shown one under another."""
+    """Launch notices shown in the status bar until the player's first action (FR-010)."""
+    seed_error: str | None = None
+    """Message under the seed input in the menu."""
     show_summary: bool = False
     """The game is over and the last move has finished animating (FR-021)."""
     planet_count: int = DEFAULT_PLANET_COUNT
     """Which planet count button is highlighted (feature 002, FR-001)."""
+    menu_open: bool = False
 
 
 def _rect(rect: Rect) -> pygame.Rect:
@@ -100,9 +141,11 @@ class Renderer:
     def draw(self, surface: pygame.Surface, scene: Scene) -> None:
         surface.fill(BACKGROUND)
         self._draw_field(surface, scene)
-        self._draw_panel(surface, scene)
+        self._draw_status(surface, scene)
         if scene.show_summary:
             self._draw_summary(surface, scene)
+        if scene.menu_open:
+            self._draw_menu(surface, scene)
 
     # ------------------------------------------------------------------ field
 
@@ -156,10 +199,7 @@ class Renderer:
         cy += round(sprite.offset[1] * layout.cell_size)
         surface.blit(image, image.get_rect(center=(cx, cy)))
 
-    # ------------------------------------------------------------------ panel
-
-    def _label(self, scene: Scene, key: str, value: object) -> str:
-        return f"{text(scene.language, key)}: {value}"
+    # ------------------------------------------------------------------ text and controls
 
     def _draw_text(
         self,
@@ -170,43 +210,17 @@ class Renderer:
         colour: tuple[int, int, int] = PANEL_TEXT,
         bold: bool = False,
         centre: bool = False,
+        right: bool = False,
     ) -> None:
         rendered = self.fonts.get(size, bold).render(content, True, colour)
         y = area.y + (area.h - rendered.get_height()) // 2
-        x = area.x + (area.w - rendered.get_width()) // 2 if centre else area.x
+        if centre:
+            x = area.x + (area.w - rendered.get_width()) // 2
+        elif right:
+            x = area.right - rendered.get_width()
+        else:
+            x = area.x
         surface.blit(rendered, (x, y))
-
-    def _draw_panel(self, surface: pygame.Surface, scene: Scene) -> None:
-        layout = scene.layout
-        size = layout.font_px
-        areas = layout.areas
-        self._draw_text(
-            surface,
-            text(scene.language, "title"),
-            areas["title"],
-            round(size * TITLE_SCALE),
-            bold=True,
-        )
-        self._draw_text(surface, self._label(scene, "score", scene.score), areas["score"], size)
-        if scene.potential is not None:
-            potential = self._label(scene, "potential", scene.potential)
-            self._draw_text(surface, potential, areas["potential"], size)
-        remaining = self._label(scene, "remaining", scene.board.remaining)
-        self._draw_text(surface, remaining, areas["remaining"], size)
-        seed = self._label(scene, "seed", scene.seed)
-        self._draw_text(surface, seed, areas["seed"], size, PANEL_DIM)
-        self._draw_seed_input(surface, scene, areas["seed_input"], size)
-        if scene.notices:
-            paragraphs = [text(scene.language, notice) for notice in scene.notices]
-            self._draw_wrapped(surface, paragraphs, areas["message"], size, MESSAGE)
-        self._draw_text(surface, text(scene.language, "planets"), areas["planets_label"], size)
-        for count in range(MIN_PLANET_COUNT, MAX_PLANET_COUNT + 1):
-            rect = layout.planet_button_rect(count)
-            current = count == scene.planet_count
-            self._control_box(surface, rect, CONTROL_FOCUS if current else CONTROL_EDGE, current)
-            self._draw_text(surface, str(count), rect, size, bold=current, centre=True)
-        for key in ("new_game", "replay", "language"):
-            self._draw_button(surface, text(scene.language, key), areas[key], size)
 
     def _control_box(
         self,
@@ -221,22 +235,24 @@ class Renderer:
         pygame.draw.rect(surface, fill, rect, border_radius=radius)
         pygame.draw.rect(surface, edge, rect, 1, border_radius=radius)
 
-    def _draw_button(self, surface: pygame.Surface, label: str, area: Rect, size: int) -> None:
-        self._control_box(surface, area, CONTROL_EDGE)
-        self._draw_text(surface, label, area, size, centre=True)
-
-    def _draw_seed_input(
-        self, surface: pygame.Surface, scene: Scene, area: Rect, size: int
+    def _draw_button(
+        self,
+        surface: pygame.Surface,
+        label: str,
+        area: Rect,
+        size: int,
+        hint: str | None = None,
+        selected: bool = False,
     ) -> None:
-        self._control_box(surface, area, CONTROL_FOCUS if scene.seed_focused else CONTROL_EDGE)
-        padding = control_padding(size)
-        inner = Rect(area.x + padding, area.y, area.w - 2 * padding, area.h)
-        if scene.seed_text or scene.seed_focused:
-            content = scene.seed_text + ("|" if scene.seed_focused else "")
-            self._draw_text(surface, content, inner, size)
-        else:
-            placeholder = text(scene.language, "seed_placeholder")
-            self._draw_text(surface, placeholder, inner, size, PANEL_DIM)
+        """A button: label centred, or label on the left and a key hint on the right."""
+        self._control_box(surface, area, CONTROL_FOCUS if selected else CONTROL_EDGE, selected)
+        if hint is None:
+            self._draw_text(surface, label, area, size, bold=selected, centre=True)
+            return
+        pad = control_padding(size)
+        inner = Rect(area.x + pad, area.y, area.w - 2 * pad, area.h)
+        self._draw_text(surface, label, inner, size)
+        self._draw_text(surface, hint, inner, hint_size(size), PANEL_DIM, right=True)
 
     def _draw_wrapped(
         self,
@@ -253,20 +269,109 @@ class Renderer:
         for i, line in enumerate(lines):
             surface.blit(font.render(line, True, colour), (area.x, top + i * line_h))
 
+    # ------------------------------------------------------------------ status bar
+
+    def _draw_status(self, surface: pygame.Surface, scene: Scene) -> None:
+        layout = scene.layout
+        area = layout.status_text
+        if scene.notices:
+            content = notice_text(scene.language, scene.notices)
+            self._draw_wrapped(surface, content, area, layout.font_px, MESSAGE)
+        else:
+            line = status_line(scene.language, scene.score, scene.potential, scene.board.remaining)
+            font, _ = fit_line(self.fonts, line, area.w, layout.font_px)
+            rendered = font.render(line, True, PANEL_TEXT)
+            surface.blit(rendered, (area.x, area.y + (area.h - rendered.get_height()) // 2))
+        self._draw_menu_button(surface, layout.menu_button, scene.menu_open)
+
+    def _draw_menu_button(self, surface: pygame.Surface, area: Rect, active: bool) -> None:
+        rect = _rect(area)
+        radius = max(3, rect.h // 6)
+        pygame.draw.rect(surface, CONTROL_FILL, rect, border_radius=radius)
+        edge = CONTROL_FOCUS if active else CONTROL_EDGE
+        pygame.draw.rect(surface, edge, rect, 2 if active else 1, border_radius=radius)
+        thickness = max(1, round(area.h / 18))
+        left, right = rect.x + area.w // 3 - 1, rect.right - area.w // 3
+        for dy in (-area.h // 5, 0, area.h // 5):
+            y = rect.centery + dy
+            pygame.draw.line(surface, PANEL_TEXT, (left, y), (right, y), thickness)
+
+    # ------------------------------------------------------------------ menu
+
+    def _draw_menu(self, surface: pygame.Surface, scene: Scene) -> None:
+        layout = scene.layout
+        dim = pygame.Surface(layout.window, pygame.SRCALPHA)
+        dim.fill(MENU_DIM)
+        surface.blit(dim, (0, 0))
+        self._draw_menu_button(surface, layout.menu_button, True)
+        menu = _rect(layout.menu)
+        radius = max(4, layout.cell_size // 6)
+        pygame.draw.rect(surface, MENU_FILL, menu, border_radius=radius)
+        pygame.draw.rect(surface, CONTROL_EDGE, menu, 1, border_radius=radius)
+
+        size = layout.font_px
+        items = layout.menu_items
+        language = scene.language
+        self._draw_button(surface, text(language, "new_game"), items["new_game"], size, "N")
+        self._draw_button(surface, text(language, "replay"), items["replay"], size, "R")
+        line_y = (items["replay"].bottom + items["seed_label"].y) // 2
+        left, right = items["replay"].x, items["replay"].right - 1
+        pygame.draw.line(surface, CONTROL_EDGE, (left, line_y), (right, line_y))
+        seed = f"{text(language, 'seed')}: {scene.seed}"
+        self._draw_text(surface, seed, items["seed_label"], size, PANEL_DIM)
+        self._draw_seed_input(surface, scene, items["seed_input"], size)
+        if scene.seed_error:
+            error = text(language, scene.seed_error)
+            self._draw_wrapped(surface, error, items["seed_error"], hint_size(size), MESSAGE)
+        self._draw_text(surface, text(language, "planets"), items["planets_label"], size, PANEL_DIM)
+        for count in range(MIN_PLANET_COUNT, MAX_PLANET_COUNT + 1):
+            current = count == scene.planet_count
+            self._draw_button(
+                surface, str(count), layout.planet_button_rect(count), size, selected=current
+            )
+        label = text(language, "language_label")
+        self._draw_text(surface, label, items["language_label"], size, PANEL_DIM)
+        for key, value in (("language_uk", Language.UK), ("language_en", Language.EN)):
+            current = language is value
+            self._draw_button(surface, text(language, key), items[key], size, selected=current)
+        hint = text(language, "menu_close_hint")
+        self._draw_text(surface, hint, items["close_hint"], hint_size(size), PANEL_DIM, centre=True)
+
+    def _draw_seed_input(
+        self, surface: pygame.Surface, scene: Scene, area: Rect, size: int
+    ) -> None:
+        self._control_box(surface, area, CONTROL_FOCUS if scene.seed_focused else CONTROL_EDGE)
+        padding = control_padding(size)
+        inner = Rect(area.x + padding, area.y, area.w - 2 * padding, area.h)
+        if scene.seed_text or scene.seed_focused:
+            content = scene.seed_text + ("|" if scene.seed_focused else "")
+            self._draw_text(surface, content, inner, size)
+        else:
+            placeholder = text(scene.language, "seed_placeholder")
+            self._draw_text(surface, placeholder, inner, size, PANEL_DIM)
+
     # ------------------------------------------------------------------ summary
 
     def _draw_summary(self, surface: pygame.Surface, scene: Scene) -> None:
-        box = scene.layout.summary
+        layout = scene.layout
+        box = layout.summary
         overlay = pygame.Surface((box.w, box.h), pygame.SRCALPHA)
         overlay.fill(OVERLAY)
         surface.blit(overlay, (box.x, box.y))
+        pygame.draw.rect(surface, CONTROL_EDGE, _rect(box), 1, border_radius=max(4, box.h // 30))
         lines = summary_lines(scene)
-        row_h = box.h // (len(lines) + 1)
-        top = box.y + row_h // 2
+        area = layout.summary_text
+        row_h = area.h // (len(lines) + 1)
+        top = area.y + row_h // 2
         for i, (content, scale, bold) in enumerate(lines):
-            area = Rect(box.x, top + i * row_h, box.w, row_h)
-            size = round(scene.layout.font_px * scale)
-            self._draw_text(surface, content, area, size, bold=bold, centre=True)
+            row = Rect(area.x, top + i * row_h, area.w, row_h)
+            size = round(layout.font_px * scale)
+            self._draw_text(surface, content, row, size, bold=bold, centre=True)
+        size = layout.font_px
+        buttons = layout.summary_buttons
+        language = scene.language
+        self._draw_button(surface, text(language, "new_game"), buttons["new_game"], size, "N")
+        self._draw_button(surface, text(language, "replay_short"), buttons["replay"], size, "R")
 
 
 def wrap_text(content: str, font: pygame.font.Font, width: int) -> list[str]:
@@ -309,7 +414,8 @@ def fit_wrapped(
 
 def summary_lines(scene: Scene) -> list[tuple[str, float, bool]]:
     """Lines of the end-of-game summary: (text, size scale, bold). Unchanged from version 0.1.0;
-    the planet count is shown on the panel only (feature 002, FR-017)."""
+    the planet count is shown in the menu only (feature 002, FR-017); the buttons are drawn
+    under these lines (feature 005, FR-008)."""
     won = scene.status is GameStatus.WON
 
     def label(key: str, value: object) -> str:
