@@ -1,5 +1,5 @@
 """Drawing the field, the status bar, the menu and the game summary (FR-021, FR-035; feature 005:
-FR-001 – FR-003, FR-005, FR-008, FR-010).
+FR-001 – FR-003, FR-005, FR-008, FR-010; feature 007: FR-012, FR-013, FR-018).
 
 The renderer only reads a ``Scene``; it never changes game state.
 """
@@ -372,6 +372,7 @@ class Renderer:
         language = scene.language
         self._draw_button(surface, text(language, "new_game"), buttons["new_game"], size, "N")
         self._draw_button(surface, text(language, "replay_short"), buttons["replay"], size, "R")
+        self._draw_button(surface, text(language, "undo_short"), buttons["undo"], size, "Z")
 
 
 def wrap_text(content: str, font: pygame.font.Font, width: int) -> list[str]:

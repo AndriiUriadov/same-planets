@@ -46,3 +46,8 @@ def test_planet_count_notice_matches_the_constants():  # feature 002 R-07
 def test_planet_count_notice_names_five():  # feature 004, FR-013
     assert text(Language.UK, "planets_cli_invalid").endswith("обрано 5")
     assert text(Language.EN, "planets_cli_invalid").endswith("5 is used")
+
+
+def test_undo_texts():  # feature 007: FR-012, FR-018
+    assert text(Language.UK, "undo_short") == "Скасувати"
+    assert text(Language.EN, "undo_short") == "Undo"

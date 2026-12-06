@@ -207,7 +207,7 @@ class Session:
             elif control in ("replay", "summary_replay"):
                 self.replay()
                 self.close_menu()
-            elif control == "undo":
+            elif control in ("undo", "summary_undo"):
                 if self.undo():  # nothing to undo: the menu stays open (feature 007, FR-013)
                     self.close_menu()
             elif control == "language_uk":

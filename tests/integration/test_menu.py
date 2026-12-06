@@ -265,6 +265,7 @@ def test_summary_buttons_appear_after_the_last_animation(session):
     assert (
         layout.control_at(layout.summary_buttons["replay"].center, False, True) == "summary_replay"
     )
+    assert layout.control_at(layout.summary_buttons["undo"].center, False, True) == "summary_undo"
 
 
 def test_summary_new_game(session):
@@ -292,3 +293,6 @@ def test_summary_buttons_do_nothing_under_the_open_menu(session):
     open_menu(session)
     click(session, session.layout.summary_buttons["replay"].center)
     assert session.game.status is not GameStatus.IN_PROGRESS  # no replay from under the menu
+    state = session.game
+    click(session, session.layout.summary_buttons["undo"].center)
+    assert session.game is state  # no undo from under the menu either (feature 007)

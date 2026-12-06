@@ -17,7 +17,7 @@ from same_planets.ui.renderer import (
     status_line,
 )
 
-SIZES = [(457, 487), (690, 736)]  # smallest and default window
+SIZES = [(457, 487), (690, 736), (1350, 1440)]  # smallest, default and large (feature 007)
 
 
 @pytest.fixture(scope="module")
@@ -107,7 +107,12 @@ def test_summary_texts_fit(fonts, size, language):  # SC-002
     )
     assert rows <= box.h  # title and up to three lines (won: score, left, bonus)
     hint, pad = hint_size(px), control_padding(px)
-    for key, label, key_hint in (("new_game", "new_game", "N"), ("replay", "replay_short", "R")):
+    buttons = (
+        ("new_game", "new_game", "N"),
+        ("replay", "replay_short", "R"),
+        ("undo", "undo_short", "Z"),  # feature 007: FR-018
+    )
+    for key, label, key_hint in buttons:
         button = layout.summary_buttons[key]
         room = button.w - 3 * pad - width(fonts, key_hint, hint)
         assert width(fonts, text(language, label), px) <= room, (language, key)

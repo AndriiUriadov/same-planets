@@ -5,8 +5,9 @@ import pygame
 import pytest
 
 from same_planets.app import Session
-from same_planets.core.board import all_groups, group_at
-from same_planets.core.engine import group_score, restart
+from same_planets.core.board import Board, all_groups, group_at
+from same_planets.core.engine import group_score, restart, state_from_board
+from same_planets.core.types import GameStatus
 from same_planets.ui.animation import ViewPhase
 from same_planets.ui.i18n import Language
 
@@ -311,3 +312,55 @@ def test_every_undo_restores_the_look_before_its_move(session):  # FR-004; SC-00
     for expected in reversed(seen):
         press_z(session)
         assert_same_look(session, expected)
+
+
+# ---------------------------------------------------------------- the game summary (US3)
+
+
+def finish(session):
+    while session.game.status is GameStatus.IN_PROGRESS:
+        move(session)
+    assert session.summary_visible
+
+
+def test_undo_button_takes_back_the_last_move(session):  # FR-006, FR-018
+    finish(session)
+    before_last = session.game.previous
+    click(session, session.layout.summary_buttons["undo"].center)
+    assert session.game is before_last
+    assert session.game.status is GameStatus.IN_PROGRESS
+    assert not session.summary_visible
+    history_in_step(session)
+
+
+def won_in_one_move(session):
+    session._begin(state_from_board(Board.from_text("000.......")))
+    move(session)
+    assert session.game.status is GameStatus.WON
+    assert session.game.score == 1 + session.game_config.clear_bonus
+    assert session.summary_visible
+
+
+@pytest.mark.parametrize("how", ["button", "key"])
+def test_undoing_a_win_takes_back_the_bonus(session, how):  # FR-006; US3
+    won_in_one_move(session)
+    if how == "button":
+        click(session, session.layout.summary_buttons["undo"].center)
+    else:
+        press_z(session)
+    assert session.game.status is GameStatus.IN_PROGRESS
+    assert session.game.score == 0
+    assert session.game.board.remaining == 3
+    assert not session.summary_visible
+
+
+@pytest.mark.parametrize("size", [(457, 487), (690, 736), (1350, 1440)])
+@pytest.mark.parametrize("language", list(Language))
+def test_the_undo_button_is_drawn(size, language):  # FR-018; SC-006
+    session = Session(seed=42, size=size, quality="low", language=language)
+    won_in_one_move(session)
+    surface = pygame.Surface(session.layout.window)
+    session.draw(surface)
+    button = session.layout.summary_buttons["undo"]
+    pixels = pygame.surfarray.array3d(surface)[button.x : button.right, button.y : button.bottom]
+    assert pixels.max() >= 150  # the label is drawn

@@ -30,8 +30,8 @@ _MENU_ABOVE_BUTTON = 8
 _FONT = 17
 _SUMMARY_W = 0.74  # of the field side
 _SUMMARY_H = 250
-_SUMMARY_BUTTON_W, _SUMMARY_BUTTON_H = 170, 40
-_SUMMARY_BUTTON_GAP, _SUMMARY_BOTTOM = 16, 26
+_SUMMARY_BUTTON_W, _SUMMARY_BUTTON_H = 140, 40  # three buttons (feature 007: FR-018)
+_SUMMARY_BUTTON_GAP, _SUMMARY_BOTTOM = 10, 26
 
 MENU_ITEMS: tuple[str, ...] = (
     "new_game",
@@ -159,8 +159,8 @@ class Layout:
 
     def control_at(self, point: Point, menu_open: bool, summary_visible: bool) -> str | None:
         """The control under ``point``: ``"menu"`` (the menu button), a menu control or
-        ``"planets:k"`` while the menu is open, ``"summary_new_game"`` / ``"summary_replay"``
-        while the summary shows and the menu is closed; otherwise ``None``."""
+        ``"planets:k"`` while the menu is open, ``"summary_new_game"`` / ``"summary_replay"`` /
+        ``"summary_undo"`` while the summary shows and the menu is closed; otherwise ``None``."""
         if self.menu_button.contains(point):
             return "menu"
         if menu_open:
@@ -243,10 +243,12 @@ def compute_layout(size: tuple[int, int], view: ViewConfig = _DEFAULT_VIEW) -> L
     button_w, button_h = px(_SUMMARY_BUTTON_W), px(_SUMMARY_BUTTON_H)
     gap = px(_SUMMARY_BUTTON_GAP)
     buttons_y = summary.bottom - px(_SUMMARY_BOTTOM) - button_h
-    centre = summary.x + summary.w // 2
+    names = ("new_game", "replay", "undo")  # left to right (feature 007: FR-018)
+    buttons_w = len(names) * button_w + (len(names) - 1) * gap
+    first_x = summary.x + (summary.w - buttons_w) // 2
     summary_buttons = {
-        "new_game": Rect(centre - gap // 2 - button_w, buttons_y, button_w, button_h),
-        "replay": Rect(centre + gap - gap // 2, buttons_y, button_w, button_h),
+        name: Rect(first_x + i * (button_w + gap), buttons_y, button_w, button_h)
+        for i, name in enumerate(names)
     }
 
     diameter = int(cell * view.sphere_fraction)

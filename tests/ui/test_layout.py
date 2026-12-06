@@ -3,6 +3,8 @@
 
 import itertools
 
+import pytest
+
 from same_planets.config import ViewConfig
 from same_planets.core.types import BOARD_COLS, BOARD_ROWS, Cell
 from same_planets.ui.layout import MENU_ITEMS, Rect, compute_layout
@@ -126,14 +128,29 @@ def test_menu_items_inside_the_menu_and_disjoint():  # FR-005
         assert not items[a].intersects(items[b]), (a, b)
 
 
-def test_summary_and_its_buttons():  # FR-008
-    layout = compute_layout(TYPICAL)
-    assert inside(layout.summary, layout.field)
-    assert set(layout.summary_buttons) == {"new_game", "replay"}
-    new_game, replay = layout.summary_buttons["new_game"], layout.summary_buttons["replay"]
-    assert inside(new_game, layout.summary) and inside(replay, layout.summary)
-    assert not new_game.intersects(replay)
-    assert new_game.right <= replay.x  # left to right
+SIZES = [(457, 487), TYPICAL, (1350, 1440)]  # smallest, default, large (feature 007)
+
+
+def mock_px(layout, value):
+    """Mock-up pixels (at a 65 px cell) at the cell size of ``layout``."""
+    return max(1, round(value * layout.cell_size / 65))
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_summary_and_its_buttons(size):  # FR-008; feature 007: FR-018
+    layout = compute_layout(size)
+    summary = layout.summary
+    assert inside(summary, layout.field)
+    assert list(layout.summary_buttons) == ["new_game", "replay", "undo"]  # left to right
+    buttons = list(layout.summary_buttons.values())
+    for button in buttons:
+        assert (button.w, button.h) == (mock_px(layout, 140), mock_px(layout, 40))
+        assert inside(button, summary)
+        assert button.y >= layout.summary_text.bottom
+        assert button.y == buttons[0].y
+    for left, right in itertools.pairwise(buttons):
+        assert right.x - left.right == mock_px(layout, 10)
+    assert abs((buttons[0].x - summary.x) - (summary.right - buttons[-1].right)) <= 1  # centred
 
 
 def test_control_at_depends_on_menu_and_summary():  # FR-003, FR-005, FR-008
