@@ -89,6 +89,8 @@ def test_scripted_game_to_the_end_shows_summary():  # A12, FR-021
         session.draw(surface)
         settle(session)
     assert session.summary_visible
+    buttons = session.layout.summary_buttons  # feature 005, FR-008: drawn under the lines
+    assert session.layout.control_at(buttons["new_game"].center, False, True) == "summary_new_game"
     finished = session.game
     for c in range(10):
         click(session, Cell(c, 0))

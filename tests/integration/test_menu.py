@@ -238,3 +238,57 @@ def test_menu_draws(size, language):
         press(session, ord(ch), ch)
     press(session, pygame.K_RETURN)
     session.draw(pygame.Surface(session.layout.window))
+
+
+# ---------------------------------------------------------------- the summary buttons (FR-008)
+
+
+def finish(session):
+    while session.game.status is GameStatus.IN_PROGRESS:
+        session.play(min(largest(session)))
+        if session.game.status is not GameStatus.IN_PROGRESS:
+            break
+        settle(session)
+
+
+def test_summary_buttons_appear_after_the_last_animation(session):
+    finish(session)
+    layout = session.layout
+    centre = layout.summary_buttons["new_game"].center
+    assert session.animation is not None and not session.summary_visible
+    before = session.game
+    click(session, centre)  # the last move still animates: nothing to press yet
+    assert session.game is before
+    settle(session)
+    assert session.summary_visible
+    assert layout.control_at(centre, False, True) == "summary_new_game"
+    assert (
+        layout.control_at(layout.summary_buttons["replay"].center, False, True) == "summary_replay"
+    )
+
+
+def test_summary_new_game(session):
+    finish(session)
+    settle(session)
+    before = session.game
+    click(session, session.layout.summary_buttons["new_game"].center)
+    game = session.game
+    assert game is not before and game.status is GameStatus.IN_PROGRESS
+    assert game.planet_count == before.planet_count and game.score == 0
+
+
+def test_summary_replay(session):
+    initial = session.game.initial_board
+    finish(session)
+    settle(session)
+    click(session, session.layout.summary_buttons["replay"].center)
+    assert session.game.board == initial and session.game.score == 0
+    assert session.game.status is GameStatus.IN_PROGRESS
+
+
+def test_summary_buttons_do_nothing_under_the_open_menu(session):
+    finish(session)
+    settle(session)
+    open_menu(session)
+    click(session, session.layout.summary_buttons["replay"].center)
+    assert session.game.status is not GameStatus.IN_PROGRESS  # no replay from under the menu
