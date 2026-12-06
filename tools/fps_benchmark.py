@@ -2,7 +2,7 @@
 
 Usage:
     uv run python tools/fps_benchmark.py                  # auto, low and high quality
-    uv run python tools/fps_benchmark.py --size 2560 1440 # also try a large window
+    uv run python tools/fps_benchmark.py --size 1350 1440 # also try a large window (in proportion)
 
 The real main loop runs in a real window; only the input is synthetic: for 10 s the pointer
 rests on the largest group (its planets spin), then 5 moves are played, each waiting for its
