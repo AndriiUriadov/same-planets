@@ -62,7 +62,7 @@ def test_twenty_fast_clicks_make_exactly_one_move(session):  # SC-004, A13
 
 @pytest.mark.parametrize(
     "control",
-    ["new_game", "replay", "language_en", "seed_input", "menu", "key_n", "key_r", "key_z"],
+    ["new_game", "replay", "undo", "language_en", "seed_input", "menu", "key_n", "key_r", "key_z"],
 )
 def test_controls_are_ignored_while_animating(session, control):  # FR-014; feature 005, FR-009
     click(session, cell_pos(session, min(largest(session))))

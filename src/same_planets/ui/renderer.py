@@ -36,6 +36,9 @@ SELECTED_FILL = (46, 60, 112)
 MESSAGE = (240, 176, 120)
 PANEL_TEXT = (214, 219, 234)
 PANEL_DIM = (140, 148, 172)
+DISABLED_TEXT = (84, 92, 122)
+"""Label and key hint of a control that does nothing now (feature 007: FR-013)."""
+DISABLED_EDGE = (44, 52, 84)
 OVERLAY = (8, 10, 20, 215)
 MENU_DIM = (8, 10, 20, 150)
 MENU_FILL = (18, 22, 40)
@@ -125,6 +128,8 @@ class Scene:
     planet_count: int = DEFAULT_PLANET_COUNT
     """Which planet count button is highlighted (feature 002, FR-001)."""
     menu_open: bool = False
+    can_undo: bool = False
+    """The menu's Undo item is active; dimmed otherwise (feature 007: FR-013)."""
 
 
 def _rect(rect: Rect) -> pygame.Rect:
@@ -243,16 +248,20 @@ class Renderer:
         size: int,
         hint: str | None = None,
         selected: bool = False,
+        enabled: bool = True,
     ) -> None:
-        """A button: label centred, or label on the left and a key hint on the right."""
-        self._control_box(surface, area, CONTROL_FOCUS if selected else CONTROL_EDGE, selected)
+        """A button: label centred, or label on the left and a key hint on the right; a button
+        that does nothing now is dimmed (feature 007: FR-013)."""
+        edge = CONTROL_FOCUS if selected else CONTROL_EDGE if enabled else DISABLED_EDGE
+        self._control_box(surface, area, edge, selected)
+        colour, hint_colour = (PANEL_TEXT, PANEL_DIM) if enabled else (DISABLED_TEXT, DISABLED_TEXT)
         if hint is None:
-            self._draw_text(surface, label, area, size, bold=selected, centre=True)
+            self._draw_text(surface, label, area, size, colour, bold=selected, centre=True)
             return
         pad = control_padding(size)
         inner = Rect(area.x + pad, area.y, area.w - 2 * pad, area.h)
-        self._draw_text(surface, label, inner, size)
-        self._draw_text(surface, hint, inner, hint_size(size), PANEL_DIM, right=True)
+        self._draw_text(surface, label, inner, size, colour)
+        self._draw_text(surface, hint, inner, hint_size(size), hint_colour, right=True)
 
     def _draw_wrapped(
         self,
@@ -314,8 +323,10 @@ class Renderer:
         language = scene.language
         self._draw_button(surface, text(language, "new_game"), items["new_game"], size, "N")
         self._draw_button(surface, text(language, "replay"), items["replay"], size, "R")
-        line_y = (items["replay"].bottom + items["seed_label"].y) // 2
-        left, right = items["replay"].x, items["replay"].right - 1
+        undo = text(language, "undo")
+        self._draw_button(surface, undo, items["undo"], size, "Z", enabled=scene.can_undo)
+        line_y = (items["undo"].bottom + items["seed_label"].y) // 2
+        left, right = items["undo"].x, items["undo"].right - 1
         pygame.draw.line(surface, CONTROL_EDGE, (left, line_y), (right, line_y))
         seed = f"{text(language, 'seed')}: {scene.seed}"
         self._draw_text(surface, seed, items["seed_label"], size, PANEL_DIM)

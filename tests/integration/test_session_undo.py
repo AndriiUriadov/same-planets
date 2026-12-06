@@ -364,3 +364,68 @@ def test_the_undo_button_is_drawn(size, language):  # FR-018; SC-006
     button = session.layout.summary_buttons["undo"]
     pixels = pygame.surfarray.array3d(surface)[button.x : button.right, button.y : button.bottom]
     assert pixels.max() >= 150  # the label is drawn
+
+
+# ---------------------------------------------------------------- the menu item (US4)
+
+
+def click_undo_item(session):
+    open_menu(session)
+    click(session, session.layout.menu_items["undo"].center)
+
+
+def test_menu_item_undoes_and_closes_the_menu(session):  # FR-012, FR-013
+    before = session.game
+    move(session)
+    click_undo_item(session)
+    assert session.game is before
+    assert not session.menu_open
+
+
+def test_z_with_the_menu_open(session):  # FR-013
+    before = session.game
+    move(session)
+    open_menu(session)
+    press_z(session)
+    assert session.game is before
+    assert not session.menu_open
+
+
+def test_nothing_to_undo_keeps_the_menu_open(session):  # FR-003, FR-013
+    state = session.game
+    click_undo_item(session)
+    assert session.game is state
+    assert session.menu_open
+    press_z(session)
+    assert session.game is state
+    assert session.menu_open
+
+
+def test_the_scene_knows_whether_undo_is_possible(session):  # FR-013
+    assert session.scene().can_undo is False
+    move(session)
+    assert session.scene().can_undo is True
+    press_z(session)
+    assert session.scene().can_undo is False
+
+
+def brightest_in_undo_item(session):
+    surface = pygame.Surface(session.layout.window)
+    session.draw(surface)
+    item = session.layout.menu_items["undo"]
+    pad = max(2, item.h // 6)  # inside the frame: only the label and the key hint
+    area = pygame.surfarray.array3d(surface)[
+        item.x + pad : item.right - pad, item.y + pad : item.bottom - pad
+    ]
+    return int(area.max())
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_the_item_is_dimmed_without_a_move(language):  # FR-013; research R-06
+    session = Session(seed=42, quality="low", language=language)
+    open_menu(session)
+    assert brightest_in_undo_item(session) <= 130  # DISABLED_TEXT, max channel 122
+    press(session, pygame.K_ESCAPE)
+    move(session)
+    open_menu(session)
+    assert brightest_in_undo_item(session) >= 190  # PANEL_TEXT, as "New game"

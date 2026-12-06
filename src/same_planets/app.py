@@ -362,6 +362,7 @@ class Session:
             show_summary=self.summary_visible,
             planet_count=self.game.planet_count,
             menu_open=self.menu_open,
+            can_undo=self.can_undo,
         )
 
     def draw(self, surface: pygame.Surface) -> None:

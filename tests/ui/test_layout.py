@@ -10,7 +10,13 @@ from same_planets.core.types import BOARD_COLS, BOARD_ROWS, Cell
 from same_planets.ui.layout import MENU_ITEMS, Rect, compute_layout
 
 TYPICAL = (690, 736)
-MENU_CONTROLS = ("new_game", "replay", "seed_input", "language_uk", "language_en")
+MENU_CONTROLS = ("new_game", "replay", "undo", "seed_input", "language_uk", "language_en")
+SIZES = [(457, 487), (690, 736), (1350, 1440)]  # smallest, default, large (feature 007)
+
+
+def mock_px(layout, value):
+    """Mock-up pixels (at a 65 px cell) at the cell size of ``layout``."""
+    return max(1, round(value * layout.cell_size / 65))
 
 
 def inside(inner: Rect, outer: Rect) -> bool:
@@ -117,6 +123,22 @@ def test_menu_above_the_button_inside_the_window():  # FR-003
     assert not menu.intersects(layout.status)
 
 
+@pytest.mark.parametrize("size", SIZES)
+def test_undo_item_right_after_replay(size):  # feature 007: FR-012, FR-014; SC-006
+    layout = compute_layout(size)
+    assert MENU_ITEMS.index("undo") == MENU_ITEMS.index("replay") + 1
+    replay, undo = layout.menu_items["replay"], layout.menu_items["undo"]
+    assert (undo.x, undo.w) == (replay.x, replay.w)
+    assert abs(undo.h - replay.h) <= 1  # rows are rounded to whole pixels
+    assert abs(undo.y - replay.bottom - mock_px(layout, 10)) <= 1
+    menu = layout.menu
+    assert abs(menu.h - mock_px(layout, 466)) <= 1
+    assert menu.y >= layout.field.y  # the taller menu still sits over the field
+    assert inside(menu, Rect(0, 0, *layout.window))
+    assert layout.control_at(undo.center, True, False) == "undo"
+    assert layout.control_at(undo.center, True, True) == "undo"
+
+
 def test_menu_items_inside_the_menu_and_disjoint():  # FR-005
     layout = compute_layout(TYPICAL)
     items = layout.menu_items
@@ -126,14 +148,6 @@ def test_menu_items_inside_the_menu_and_disjoint():  # FR-005
         assert items[name].w > 0 and items[name].h > 0, name
     for a, b in itertools.combinations(MENU_ITEMS, 2):
         assert not items[a].intersects(items[b]), (a, b)
-
-
-SIZES = [(457, 487), TYPICAL, (1350, 1440)]  # smallest, default, large (feature 007)
-
-
-def mock_px(layout, value):
-    """Mock-up pixels (at a 65 px cell) at the cell size of ``layout``."""
-    return max(1, round(value * layout.cell_size / 65))
 
 
 @pytest.mark.parametrize("size", SIZES)

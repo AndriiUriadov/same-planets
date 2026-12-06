@@ -49,5 +49,7 @@ def test_planet_count_notice_names_five():  # feature 004, FR-013
 
 
 def test_undo_texts():  # feature 007: FR-012, FR-018
+    assert text(Language.UK, "undo") == "Скасувати хід"
+    assert text(Language.EN, "undo") == "Undo move"
     assert text(Language.UK, "undo_short") == "Скасувати"
     assert text(Language.EN, "undo_short") == "Undo"

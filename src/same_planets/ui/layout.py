@@ -24,7 +24,7 @@ _MARGIN = 20
 _STATUS_H = 46
 _MENU_BUTTON = 36
 _STATUS_GAP = 12
-_MENU_W, _MENU_H = 340, 418
+_MENU_W, _MENU_H = 340, 466  # feature 007: + the Undo row
 _MENU_PAD = 18
 _MENU_ABOVE_BUTTON = 8
 _FONT = 17
@@ -36,6 +36,7 @@ _SUMMARY_BUTTON_GAP, _SUMMARY_BOTTOM = 10, 26
 MENU_ITEMS: tuple[str, ...] = (
     "new_game",
     "replay",
+    "undo",
     "seed_label",
     "seed_input",
     "seed_error",
@@ -46,23 +47,24 @@ MENU_ITEMS: tuple[str, ...] = (
     "language_en",
     "close_hint",
 )
-"""Menu areas from top to bottom (contracts/ui.md of feature 005)."""
+"""Menu areas from top to bottom (contracts/ui.md of features 005 and 007)."""
 
 # (top, bottom) of each menu row in mock-up pixels from the top of the menu; the two language
 # buttons share a row and are split in ``compute_layout``.
 _MENU_ROWS: dict[str, tuple[int, int]] = {
     "new_game": (18, 56),
     "replay": (66, 104),
-    "seed_label": (124, 142),
-    "seed_input": (148, 184),
-    "seed_error": (186, 222),  # two lines: the message is longer than the menu is wide
-    "planets_label": (230, 248),
-    "planets": (254, 292),
-    "language_label": (312, 330),
-    "language": (336, 372),
-    "close_hint": (386, 404),
+    "undo": (114, 152),  # feature 007: FR-012; the rows below moved down by 48
+    "seed_label": (172, 190),
+    "seed_input": (196, 232),
+    "seed_error": (234, 270),  # two lines: the message is longer than the menu is wide
+    "planets_label": (278, 296),
+    "planets": (302, 340),
+    "language_label": (360, 378),
+    "language": (384, 420),
+    "close_hint": (434, 452),
 }
-_MENU_CONTROLS = ("new_game", "replay", "seed_input", "language_uk", "language_en")
+_MENU_CONTROLS = ("new_game", "replay", "undo", "seed_input", "language_uk", "language_en")
 _DEFAULT_VIEW = ViewConfig()
 
 

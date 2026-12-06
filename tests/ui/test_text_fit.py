@@ -71,7 +71,7 @@ def test_menu_texts_fit(fonts, size, language):  # SC-002
     px, hint = layout.font_px, hint_size(layout.font_px)
     items = layout.menu_items
     pad = 2 * control_padding(px)
-    for key, key_hint in (("new_game", "N"), ("replay", "R")):
+    for key, key_hint in (("new_game", "N"), ("replay", "R"), ("undo", "Z")):  # + feature 007
         room = items[key].w - pad - width(fonts, key_hint, hint) - control_padding(px)
         assert width(fonts, text(language, key), px) <= room, (language, key)
         assert fonts.get(px).get_height() <= items[key].h
