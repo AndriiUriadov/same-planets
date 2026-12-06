@@ -9,6 +9,7 @@ PURE = (
     "same_planets.ui.i18n",
     "same_planets.ui.quality",
     "same_planets.ui.glow",  # feature 003: NumPy only
+    "same_planets.ui.window",  # feature 005: ctypes only
 )
 
 

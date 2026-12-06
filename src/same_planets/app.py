@@ -71,6 +71,7 @@ from same_planets.ui.quality import (  # noqa: E402
 )
 from same_planets.ui.renderer import Renderer, Scene  # noqa: E402
 from same_planets.ui.widgets import SeedInput, parse_seed  # noqa: E402
+from same_planets.ui.window import lock_aspect, proportional_size  # noqa: E402
 
 QUALITY_CHOICES = ("auto", "low", "medium", "high")
 
@@ -397,15 +398,44 @@ def start_session(args: argparse.Namespace) -> Session:
     )
 
 
+def _game_window() -> pygame.Window | None:
+    """The OS window of the display module. The bridge is marked deprecated; without it (older
+    pygame) the session still clamps the layout and the main loop enforces the minimum size."""
+    with warnings.catch_warnings(), contextlib.suppress(AttributeError, pygame.error):
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return pygame.Window.from_display_module()
+    return None
+
+
 def _open_window(view: ViewConfig) -> pygame.Surface:
     screen = pygame.display.set_mode(view.window_size, pygame.RESIZABLE)
     pygame.display.set_caption("Same Planets")
-    # The display-module window bridge is marked deprecated; without it (older pygame) the
-    # session still clamps the layout and the main loop enforces the minimum size.
-    with warnings.catch_warnings(), contextlib.suppress(AttributeError, pygame.error):
-        warnings.simplefilter("ignore", DeprecationWarning)
-        pygame.Window.from_display_module().minimum_size = view.min_window_size
+    window = _game_window()
+    if window is not None:
+        window.minimum_size = view.min_window_size
+        lock_aspect(window.handle, view.window_aspect)  # macOS: proportions while dragging
     return screen
+
+
+def _keep_in_proportion(event: pygame.event.Event, session: Session) -> pygame.event.Event:
+    """A resize event, corrected to the window proportions; the window is set to that size
+    (feature 005, FR-011). Full screen is left alone: the layout centres the field (FR-012)."""
+    if event.type != pygame.VIDEORESIZE or pygame.display.is_fullscreen():
+        return event
+    view = session.view
+    screens = pygame.display.get_desktop_sizes()
+    size = proportional_size(
+        (event.w, event.h),
+        session.layout.window,
+        view.window_aspect,
+        view.min_window_size,
+        screens[0] if screens else None,
+    )
+    window = _game_window()
+    if size == (event.w, event.h) or window is None:
+        return event
+    window.size = size
+    return pygame.event.Event(pygame.VIDEORESIZE, size=size, w=size[0], h=size[1])
 
 
 class FrameStats:
@@ -467,7 +497,7 @@ def main(
         if frame:
             stats.add(dt)
         for event in pygame.event.get():
-            session.handle_event(event)
+            session.handle_event(_keep_in_proportion(event, session))
         session.set_pointer(pygame.mouse.get_pos() if pygame.mouse.get_focused() else None)
         if driver is not None:
             driver(session, frame)

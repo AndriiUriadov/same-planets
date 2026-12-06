@@ -84,3 +84,25 @@ def test_resize_during_a_move_animation(session):
 def test_resize_below_minimum_is_clamped(session):
     resize(session, (300, 200))
     assert session.layout.window == (457, 487)  # feature 005, FR-013
+
+
+def test_window_out_of_proportion_keeps_a_centred_square_field(session):  # feature 005, FR-012
+    resize(session, (2560, 1440))
+    layout = session.layout
+    assert layout.window == (2560, 1440)
+    assert layout.field.w == layout.field.h == 10 * layout.cell_size
+    assert abs(layout.field.x - (2560 - layout.field.right)) <= 1
+    session.update(FRAME)
+    session.draw(pygame.Surface(layout.window))
+
+
+def test_menu_stays_open_and_inside_the_window_when_resized(session):  # feature 005, edge case
+    session.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, unicode="", mod=0))
+    assert session.menu_open
+    for size in [(457, 487), (1350, 1440), (1040, 760)]:
+        resize(session, size)
+        assert session.menu_open
+        menu = session.layout.menu
+        assert menu.x >= 0 and menu.y >= 0
+        assert menu.right <= size[0] and menu.bottom <= size[1]
+        session.draw(pygame.Surface(session.layout.window))
