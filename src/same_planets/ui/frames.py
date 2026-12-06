@@ -18,7 +18,7 @@ import pygame
 
 from same_planets.config import QualityProfile, ViewConfig
 from same_planets.core.types import PlanetType
-from same_planets.ui.axes import Orientation, body_orientation
+from same_planets.ui.axes import Orientation, body_orientation, is_retrograde
 from same_planets.ui.sphere import SphereMaps, prefilter, ring_layers, target_width
 
 _DEFAULT_VIEW = ViewConfig()
@@ -116,6 +116,9 @@ class FrameCache:
         return int(phase * n) % n
 
     def get(self, kind: PlanetType, phase: float) -> pygame.Surface:
+        """The frame of ``kind`` at ``phase``; Venus and Uranus turn the other way (feature 006:
+        FR-003): their frame for a position is the one of the opposite position, so the speed is
+        the same and a stop or a full turn has no jump."""
         key = (kind, self.position(phase))
         surface = self._frames.get(key)
         if surface is not None:
@@ -125,9 +128,9 @@ class FrameCache:
         self.misses += 1
         texture = self._textures[kind]
         maps = self._maps[self._maps_key(kind)]
-        pixels = maps.frame(
-            texture, key[1] / self.profile.positions_per_turn, self.profile.bilinear
-        )
+        n = self.profile.positions_per_turn
+        turned = (n - key[1]) % n if is_retrograde(kind) else key[1]
+        pixels = maps.frame(texture, turned / n, self.profile.bilinear)
         surface = to_surface(pixels)
         if kind is PlanetType.SATURN and self._ring_layers is not None:
             surface = self._with_rings(surface)

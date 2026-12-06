@@ -9,6 +9,7 @@ import pytest
 
 from same_planets.config import QualityProfile, ViewConfig
 from same_planets.core.types import PlanetType
+from same_planets.ui.axes import body_orientation
 from same_planets.ui.frames import FrameCache
 from same_planets.ui.sphere import SphereMaps
 
@@ -109,3 +110,69 @@ def test_outline_and_lighting_do_not_move_while_turning(kind):  # FR-006, SC-005
     first = rgba(frames.get(kind, 0.0))
     for position in (9, 18, 27):
         assert np.array_equal(rgba(frames.get(kind, position / 36)), first), position
+
+
+# ------------------------------------------------- direction and speed of rotation (US2)
+
+MOTION = {  # where a detail at the disc centre moves as the phase grows, degrees (y up)
+    PlanetType.MERCURY: -0.04,
+    PlanetType.VENUS: -177.27,
+    PlanetType.EARTH: -24.47,
+    PlanetType.MARS: -26.33,
+    PlanetType.JUPITER: -3.26,
+    PlanetType.SATURN: VIEW.saturn_tilt_deg,  # along the rings, toward their lower end
+    PlanetType.URANUS: -97.42,
+    PlanetType.NEPTUNE: -29.52,
+}
+RETROGRADE = {PlanetType.VENUS, PlanetType.URANUS}
+
+
+def equator_spot_texture():
+    """Grey with a red spot at latitude 0, longitude 0 (facing the viewer at phase 0)."""
+    texture = uniform(120)
+    texture[TEX_H // 2 - 3 : TEX_H // 2 + 3, TEX_W // 2 - 3 : TEX_W // 2 + 3] = (255, 0, 0)
+    return texture
+
+
+def red_centre(frame):
+    """Centre of the red pixels relative to the disc centre, x right and y up, in pixels."""
+    rgb = frame[..., :3].astype(int)
+    red = (rgb[..., 0] > 2 * rgb[..., 1] + 20) & (frame[..., 3] == 255)
+    rows, cols = np.nonzero(red)
+    half = frame.shape[0] / 2
+    return cols.mean() + 0.5 - half, half - (rows.mean() + 0.5)
+
+
+@pytest.mark.parametrize("kind", list(PlanetType))
+def test_surface_moves_the_right_way(kind):  # FR-003, SC-002
+    frames = cache(equator_spot_texture(), 116)
+    x0, y0 = red_centre(rgba(frames.get(kind, 0.0)))
+    x1, y1 = red_centre(rgba(frames.get(kind, 1 / 36)))
+    assert math.hypot(x1 - x0, y1 - y0) > 2.0  # it really moved
+    assert angle_between(math.degrees(math.atan2(y1 - y0, x1 - x0)), MOTION[kind]) <= 10.0
+
+
+def test_retrograde_planets():  # FR-003
+    assert {kind for kind in PlanetType if MOTION[kind] < -90.0} == RETROGRADE
+
+
+@pytest.mark.parametrize("kind", list(PlanetType))
+def test_same_speed_for_every_planet(kind):  # FR-004, SC-003: only the sign differs
+    assert ViewConfig().rotation_period_s == 8.0  # one turn in 8 s, as in version 0.5.0
+    texture = np.random.default_rng(11).integers(0, 256, (TEX_H, TEX_W, 3), dtype=np.uint8)
+    frames = cache(texture, 58)
+    maps = SphereMaps(58, TEX_H, TEX_W, VIEW, *body_orientation(kind, VIEW))
+    sign = -1 if kind in RETROGRADE else 1
+    for position in (0, 1, 5, 17, 35):
+        expected = maps.frame(texture, (sign * position) % 36 / 36, False)
+        assert np.array_equal(rgba(frames.get(kind, position / 36)), expected), position
+
+
+@pytest.mark.parametrize("kind", sorted(RETROGRADE))
+def test_no_jump_when_a_turn_is_complete(kind):  # FR-006
+    texture = np.random.default_rng(12).integers(0, 256, (TEX_H, TEX_W, 3), dtype=np.uint8)
+    frames = cache(texture, 58)
+    maps = SphereMaps(58, TEX_H, TEX_W, VIEW, *body_orientation(kind, VIEW))
+    assert np.array_equal(rgba(frames.get(kind, 0.0)), maps.frame(texture, 0.0, False))
+    assert np.array_equal(rgba(frames.get(kind, 35 / 36)), maps.frame(texture, 1 / 36, False))
+    assert np.array_equal(rgba(frames.get(kind, 1 / 36)), maps.frame(texture, 35 / 36, False))
