@@ -61,7 +61,8 @@ def test_twenty_fast_clicks_make_exactly_one_move(session):  # SC-004, A13
 
 
 @pytest.mark.parametrize(
-    "control", ["new_game", "replay", "language_en", "seed_input", "menu", "key_n", "key_r"]
+    "control",
+    ["new_game", "replay", "language_en", "seed_input", "menu", "key_n", "key_r", "key_z"],
 )
 def test_controls_are_ignored_while_animating(session, control):  # FR-014; feature 005, FR-009
     click(session, cell_pos(session, min(largest(session))))
@@ -69,7 +70,7 @@ def test_controls_are_ignored_while_animating(session, control):  # FR-014; feat
     if control == "menu":
         click(session, session.layout.menu_button.center)  # a click: ignored, menu stays closed
         assert not session.menu_open
-    elif control in ("key_n", "key_r"):
+    elif control in ("key_n", "key_r", "key_z"):
         letter = control[-1]
         event = pygame.event.Event(pygame.KEYDOWN, key=ord(letter), unicode=letter, mod=0)
         session.handle_event(event)
@@ -87,6 +88,20 @@ def test_controls_are_ignored_while_animating(session, control):  # FR-014; feat
     assert not session.seed_input.focused
     settle(session)
     assert session.game == state
+
+
+def test_z_during_the_animation_is_not_done_later(session):  # feature 007: FR-011; SC-004
+    before = session.game
+    click(session, cell_pos(session, min(largest(session))))
+    after = session.game
+    assert session.view_phase is not ViewPhase.IDLE
+    event = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, unicode="z", mod=0)
+    session.handle_event(event)
+    settle(session)
+    assert session.game is after
+    assert session.game.moves == 1
+    session.handle_event(event)  # only a new press after the animation undoes the move
+    assert session.game is before
 
 
 def test_quit_works_during_the_animation(session):  # FR-015

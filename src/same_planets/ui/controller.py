@@ -1,5 +1,5 @@
 """Turning pygame events into game intents (contracts/ui.md "Ввід"; feature 005: the status bar,
-the menu, the summary buttons and the N, R keys).
+the menu, the summary buttons and the N, R keys; feature 007: the Z key undoes a move).
 
 Intents are small immutable values; the session decides what to do with them.
 """
@@ -15,9 +15,9 @@ from same_planets.ui.layout import Layout, Point
 
 LEFT_BUTTON = 1
 _ENTER_KEYS = (pygame.K_RETURN, pygame.K_KP_ENTER)
-_KEY_ACTIONS = {pygame.K_n: "new_game", pygame.K_r: "replay"}
-_SCANCODE_ACTIONS = {pygame.KSCAN_N: "new_game", pygame.KSCAN_R: "replay"}
-"""Physical keys, so N and R also work with a non-Latin keyboard layout."""
+_KEY_ACTIONS = {pygame.K_n: "new_game", pygame.K_r: "replay", pygame.K_z: "undo"}
+_SCANCODE_ACTIONS = {pygame.KSCAN_N: "new_game", pygame.KSCAN_R: "replay", pygame.KSCAN_Z: "undo"}
+"""Physical keys, so N, R and Z also work with a non-Latin keyboard layout."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,9 +56,9 @@ class CloseMenu:
 
 @dataclass(frozen=True, slots=True)
 class Press:
-    """A menu control (``new_game``, ``replay``, ``seed_input``, ``language_uk``,
-    ``language_en``), a summary button (``summary_new_game``, ``summary_replay``) or the N, R
-    keys (``new_game``, ``replay``)."""
+    """A menu control (``new_game``, ``replay``, ``undo``, ``seed_input``, ``language_uk``,
+    ``language_en``), a summary button (``summary_new_game``, ``summary_replay``,
+    ``summary_undo``) or the N, R, Z keys (``new_game``, ``replay``, ``undo``)."""
 
     control: str
 

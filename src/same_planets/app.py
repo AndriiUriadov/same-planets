@@ -28,10 +28,12 @@ from same_planets.core.board import group_at  # noqa: E402
 from same_planets.core.engine import (  # noqa: E402
     GameState,
     MoveResult,
+    can_undo,
     group_score,
     new_game,
     play,
     restart,
+    undo,
 )
 from same_planets.core.types import Cell, GameStatus, Group, PlanetType  # noqa: E402
 from same_planets.ui.animation import (  # noqa: E402
@@ -131,6 +133,9 @@ class Session:
         self.frames.set_diameter(self.layout.sphere_diameter, self.layout.cell_size)
 
         self.sprites: Sprites = sprites_from_board(self.game.board)
+        self._phases: list[dict[Cell, float]] = []
+        """Rotation phases of every planet before each move not undone; as long as the history
+        of the game (feature 007: FR-004)."""
         self.animation: MoveAnimation | None = None
         self.pointer: Point | None = None
         self.hovered: Group = frozenset()
@@ -202,6 +207,9 @@ class Session:
             elif control in ("replay", "summary_replay"):
                 self.replay()
                 self.close_menu()
+            elif control == "undo":
+                if self.undo():  # nothing to undo: the menu stays open (feature 007, FR-013)
+                    self.close_menu()
             elif control == "language_uk":
                 self.language = Language.UK
             elif control == "language_en":
@@ -238,13 +246,36 @@ class Session:
             return None
         result = play(self.game, cell, self.game_config)
         if result is not None:
+            self._phases.append({c: sprite.phase for c, sprite in self.sprites.items()})
             self.game = result.state
             self.animation = MoveAnimation(self.sprites, result, self.view)
             self.hovered = frozenset()  # found again once the board has settled (FR-013)
         return result
 
+    @property
+    def can_undo(self) -> bool:
+        """Whether there is a move to undo (feature 007: FR-003, FR-013)."""
+        return can_undo(self.game)
+
+    def undo(self) -> bool:
+        """Take back the last move at once, without an animation: the game state from the core,
+        every planet in its place and turned as before the move, the hovered group found again.
+        ``False`` while a move animates or with nothing to undo (feature 007: FR-001 - FR-005,
+        FR-011)."""
+        previous = undo(self.game) if self.animation is None else None
+        if previous is None:
+            return False
+        phases = self._phases.pop() if self._phases else {}
+        self.game = previous
+        self.sprites = sprites_from_board(previous.board)
+        for cell, sprite in self.sprites.items():
+            sprite.phase = phases.get(cell, 0.0)
+        self._refresh_hover()
+        return True
+
     def _begin(self, game: GameState) -> None:
         self.game = game
+        self._phases = []
         self.sprites = sprites_from_board(game.board)
         self.animation = None
         self.hovered = frozenset()
