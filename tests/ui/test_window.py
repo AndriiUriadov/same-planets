@@ -107,30 +107,3 @@ def test_full_screen_query_without_a_window_or_outside_macos(monkeypatch):
 
     monkeypatch.setattr(window, "_objc", no_system_library)
     assert in_full_screen(12345) is False
-
-
-# ------------------------------------------ the full-screen transition (review remark, T035)
-
-
-def test_transition_lasts_from_the_style_change_to_the_new_size():  # FR-012
-    from same_planets.ui.window import FullScreenTransition
-
-    transition = FullScreenTransition()
-    assert transition.observe(False, 0.0) is False  # windowed, nothing happening
-    assert transition.observe(True, 1.0) is True  # macOS marked the window: entering
-    assert transition.observe(True, 1.3) is True  # still the old size
-    transition.resized(True)  # the window got the screen size
-    assert transition.observe(True, 1.7) is False
-    assert transition.observe(False, 5.0) is True  # leaving full screen
-    transition.resized(False)
-    assert transition.observe(False, 5.6) is False
-
-
-def test_transition_has_a_time_limit():  # never hide the planets for good
-    from same_planets.ui.window import FullScreenTransition
-
-    transition = FullScreenTransition(limit_s=2.0)
-    assert transition.observe(True, 10.0) is True
-    assert transition.observe(True, 11.9) is True
-    assert transition.observe(True, 12.1) is False
-    assert transition.observe(True, 13.0) is False  # settled in full screen

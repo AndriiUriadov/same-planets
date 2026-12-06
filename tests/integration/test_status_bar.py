@@ -78,26 +78,3 @@ def test_drawing_at_any_size(size):
     session = Session(seed=7, size=size, quality="low")
     surface = pygame.Surface(session.layout.window)
     session.draw(surface)
-
-
-def test_planets_can_be_hidden(session):  # FR-012: during the full-screen transition
-    group = max(all_groups(session.game.board), key=len)
-    session.set_pointer(session.layout.cell_rect(next(iter(group))).center)
-    session.update(FRAME)
-    assert session.hovered
-    shown = pygame.Surface(session.layout.window)
-    session.draw(shown)
-    session.planets_hidden = True
-    hidden = pygame.Surface(session.layout.window)
-    session.draw(hidden)
-    empty = Session(seed=42, quality="low")
-    empty.sprites = {}
-    blank = pygame.Surface(empty.layout.window)
-    empty.draw(blank)
-    field = session.layout.field
-    area = (field.x, field.y, field.w, field.h)
-    hidden_field = pygame.image.tobytes(hidden.subsurface(area), "RGB")
-    assert hidden_field == pygame.image.tobytes(
-        blank.subsurface(area), "RGB"
-    )  # no planets, no glow
-    assert hidden_field != pygame.image.tobytes(shown.subsurface(area), "RGB")

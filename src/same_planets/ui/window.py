@@ -116,39 +116,6 @@ def in_full_screen(handle: int) -> bool:
     return bool(mask & _NS_FULL_SCREEN)
 
 
-class FullScreenTransition:
-    """The macOS full-screen transition, as the game sees it (FR-012, review of feature 005).
-
-    The window style changes at once when the transition starts, but the window reports its new
-    size only when the animation ends (≈ 0.5 – 0.6 s later); meanwhile the system stretches the
-    frames of the old size. ``observe`` is true in between, so the planets can be hidden. A time
-    limit makes sure they never stay hidden.
-    """
-
-    def __init__(self, limit_s: float = 2.0) -> None:
-        self.limit_s = limit_s
-        self._settled = False
-        """Full screen or not, as of the last size the window reported."""
-        self._since: float | None = None
-
-    def observe(self, full_screen: bool, now: float) -> bool:
-        """Whether a transition is under way, given the window style at time ``now`` (s)."""
-        if full_screen == self._settled:
-            self._since = None
-            return False
-        if self._since is None:
-            self._since = now
-        if now - self._since > self.limit_s:
-            self.resized(full_screen)
-            return False
-        return True
-
-    def resized(self, full_screen: bool) -> None:
-        """The window reported its new size: the transition, if any, is over."""
-        self._settled = full_screen
-        self._since = None
-
-
 def content_aspect(handle: int) -> tuple[float, float] | None:
     """The proportions the native window keeps (macOS), or ``None`` if unknown."""
     if sys.platform != "darwin" or not handle:
