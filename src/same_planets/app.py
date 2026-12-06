@@ -10,6 +10,7 @@ import argparse  # noqa: E402
 import contextlib  # noqa: E402
 import random  # noqa: E402
 import sys  # noqa: E402
+import time  # noqa: E402
 import warnings  # noqa: E402
 from collections.abc import Callable, Sequence  # noqa: E402
 
@@ -72,6 +73,7 @@ from same_planets.ui.quality import (  # noqa: E402
 from same_planets.ui.renderer import Renderer, Scene  # noqa: E402
 from same_planets.ui.widgets import SeedInput, parse_seed  # noqa: E402
 from same_planets.ui.window import (  # noqa: E402
+    FullScreenTransition,
     in_full_screen,
     lock_aspect,
     needs_correction,
@@ -111,6 +113,8 @@ class Session:
         first action (feature 005, FR-010)."""
         self.menu_open = False
         """The menu over the field (feature 005, FR-003)."""
+        self.planets_hidden = False
+        """Set by the main loop during the macOS full-screen transition (FR-012)."""
         self.layout: Layout = compute_layout(size or self.view.window_size, self.view)
         self.game: GameState = new_game(
             random_seed() if seed is None else seed, self.game_config, planet_count
@@ -331,6 +335,7 @@ class Session:
             show_summary=self.summary_visible,
             planet_count=self.game.planet_count,
             menu_open=self.menu_open,
+            planets_hidden=self.planets_hidden,
         )
 
     def draw(self, surface: pygame.Surface) -> None:
@@ -422,6 +427,11 @@ def _open_window(view: ViewConfig) -> pygame.Surface:
     return screen
 
 
+def _window_in_full_screen() -> bool:
+    window = _game_window()
+    return window is not None and in_full_screen(window.handle)
+
+
 def _keep_in_proportion(event: pygame.event.Event, session: Session) -> pygame.event.Event:
     """A resize event, corrected to the window proportions; the window is set to that size
     (feature 005, FR-011). Full screen — pygame's or macOS's own, which pygame does not see — and
@@ -500,6 +510,7 @@ def main(
         pygame.quit()
         return 1
     stats = FrameStats()
+    transition = FullScreenTransition()
     clock = pygame.time.Clock()
     clock.tick()
     frame = 0
@@ -509,6 +520,9 @@ def main(
             stats.add(dt)
         for event in pygame.event.get():
             session.handle_event(_keep_in_proportion(event, session))
+            if event.type == pygame.VIDEORESIZE:
+                transition.resized(_window_in_full_screen())
+        session.planets_hidden = transition.observe(_window_in_full_screen(), time.perf_counter())
         session.set_pointer(pygame.mouse.get_pos() if pygame.mouse.get_focused() else None)
         if driver is not None:
             driver(session, frame)

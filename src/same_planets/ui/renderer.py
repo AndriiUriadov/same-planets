@@ -125,6 +125,9 @@ class Scene:
     planet_count: int = DEFAULT_PLANET_COUNT
     """Which planet count button is highlighted (feature 002, FR-001)."""
     menu_open: bool = False
+    planets_hidden: bool = False
+    """No planets (and no hover glow) while macOS animates into or out of full screen and
+    stretches frames of the old size (FR-012)."""
 
 
 def _rect(rect: Rect) -> pygame.Rect:
@@ -158,6 +161,8 @@ class Renderer:
         for i in range(BOARD_ROWS + 1):
             y = layout.field.y + i * layout.cell_size
             pygame.draw.line(surface, GRID, (layout.field.x, y), (layout.field.right - 1, y))
+        if scene.planets_hidden:
+            return
         if scene.hovered:  # under the planets: the spheres' lighting is untouched (FR-006)
             glow = self._glow_surface(layout)
             for cell in scene.hovered:
