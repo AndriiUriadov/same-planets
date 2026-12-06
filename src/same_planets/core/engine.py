@@ -1,8 +1,9 @@
-"""Game state, move transaction and score (contracts/core-api.md, data-model.md)."""
+"""Game state, move transaction, score and undo (contracts/core-api.md, data-model.md; undo:
+feature 007)."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from same_planets.config import DEFAULT_PLANET_COUNT, MAX_PLANET_COUNT, GameConfig
 from same_planets.core.board import Board, group_at, has_moves, remove_group
@@ -22,6 +23,9 @@ class GameState:
     moves: int
     planet_count: int = MAX_PLANET_COUNT
     """How many planet types (the first from the Sun) the initial board was generated with."""
+    previous: GameState | None = field(default=None, compare=False, repr=False)
+    """The state just before the last move; ``None``: nothing to undo (feature 007: FR-001,
+    FR-002). Not compared, not shown in ``repr``."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +93,7 @@ def play(state: GameState, cell: Cell, config: GameConfig = _DEFAULT_CONFIG) -> 
         score=state.score + gained + bonus,
         status=status_of(removal.board),
         moves=state.moves + 1,
+        previous=state,
     )
     return MoveResult(
         removed=group,
@@ -99,3 +104,14 @@ def play(state: GameState, cell: Cell, config: GameConfig = _DEFAULT_CONFIG) -> 
         shifts=removal.shifts,
         state=new_state,
     )
+
+
+def undo(state: GameState) -> GameState | None:
+    """The state before the last move: board, score, moves and status exactly as they were;
+    ``None`` when there is nothing to undo (feature 007: FR-001 - FR-003, FR-006)."""
+    return state.previous
+
+
+def can_undo(state: GameState) -> bool:
+    """Whether a move can be undone (feature 007: FR-013)."""
+    return state.previous is not None

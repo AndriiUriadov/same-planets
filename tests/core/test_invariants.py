@@ -42,6 +42,10 @@ def play_and_check(seed, strategy, count=DEFAULT_PLANET_COUNT):
         state = result.state
         moves += 1
     assert state.moves == moves
+    undoable, back = 0, state  # feature 007: every move can be undone, and only those
+    while back.previous is not None:
+        undoable, back = undoable + 1, back.previous
+    assert undoable == moves
     if state.board.is_empty:
         assert state.status is GameStatus.WON
     else:
