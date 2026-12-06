@@ -1,6 +1,7 @@
 """Saturn's rings: tilted with the axis, inside the cell, correct overlap with the sphere
-(FR-022, FR-023, FR-043; feature 003: FR-003 - FR-005; feature 004: FR-001, FR-003 - FR-006 —
-the rings rise at 45 degrees from left to right, open 0.4, and fit the cell entirely)."""
+(FR-022, FR-023, FR-043; feature 003: FR-003 - FR-005; feature 004: FR-001, FR-003 - FR-006;
+feature 006: FR-005 — the rings descend at 45 degrees from upper left to lower right, open 0.4,
+and fit the cell entirely)."""
 
 import math
 
@@ -18,7 +19,8 @@ VIEW = ViewConfig()
 CELL = 100
 DIAMETER = 92  # 0.92 of the cell
 R = DIAMETER / 2
-TILT, OPENNESS = 45.0, 0.4  # feature 004: FR-001, FR-003
+TILT = -45.0  # feature 006: FR-005, upper end of the axis to the right
+OPENNESS = 0.4  # feature 004: FR-003
 RING_INNER, RING_OUTER = 1.05, 1.35  # feature 003 and 004: FR-006, in sphere radii
 ELEVATION = math.degrees(math.asin(OPENNESS))  # how far from above Saturn is seen
 
@@ -83,10 +85,10 @@ def test_layers_are_cell_sized_and_inside_the_cell():  # FR-005: nothing is cut 
     assert alpha[:, 0].max() == alpha[:, -1].max() == 0
 
 
-def test_major_axis_rises_at_45_degrees():  # FR-001, SC-001
+def test_major_axis_descends_at_45_degrees():  # feature 006: FR-005, SC-004
     back, front = layers()
     angle, _ = principal_axes(np.maximum(back[..., 3], front[..., 3]))
-    assert abs(angle - TILT) <= 2.0
+    assert abs(angle - 135.0) <= 2.0  # from upper left to lower right
 
 
 def test_rings_are_open_as_on_the_reference():  # FR-003, SC-002
@@ -98,8 +100,8 @@ def test_rings_are_open_as_on_the_reference():  # FR-003, SC-002
 def test_front_layer_is_the_near_half_and_back_layer_the_far_half():  # FR-004
     back, front = layers()
     _, _, _, yr = coordinates()
-    assert yr[front[..., 3] > 128].max() <= 0.5  # near half: lower right of the major axis
-    assert yr[back[..., 3] > 128].min() >= -0.5  # far half: upper left of it
+    assert yr[front[..., 3] > 128].max() <= 0.5  # near half: lower left of the major axis
+    assert yr[back[..., 3] > 128].min() >= -0.5  # far half: upper right of it
 
 
 def test_front_layer_only_where_ring_is_nearer_than_the_sphere():  # FR-004
@@ -119,8 +121,10 @@ def test_ring_radii_along_the_minor_axis():  # FR-006: rings from 1.05 to 1.35 s
     _, front = layers()
     centre = CELL // 2
     distances = [
-        (i + 0.5 - centre) * math.sqrt(2) for i in range(centre, CELL) if front[i, i, 3] > 128
-    ]  # the diagonal to the lower right is the minor axis on the near side
+        (k + 0.5) * math.sqrt(2)
+        for k in range(CELL - centre)
+        if front[centre + k, centre - 1 - k, 3] > 128
+    ]  # the diagonal to the lower left is the minor axis on the near side
     assert abs(min(distances) - RING_INNER * R * OPENNESS) <= 1.5
     assert abs(max(distances) - RING_OUTER * R * OPENNESS) <= 1.5
 
@@ -131,11 +135,14 @@ def test_ring_band_is_visible():  # FR-005: crosses the sphere, both ends show b
     disc = (x / R) ** 2 + (y / R) ** 2 < 1
     opaque = front[..., 3] > 128
     assert (opaque & disc).sum() >= 50
-    assert (opaque & ~disc & (xr < 0)).sum() >= 5  # lower-left end
-    assert (opaque & ~disc & (xr > 0)).sum() >= 5  # upper-right end
+    assert (opaque & ~disc & (xr < 0)).sum() >= 5  # upper-left end
+    assert (opaque & ~disc & (xr > 0)).sum() >= 5  # lower-right end
 
 
-@pytest.mark.parametrize("orientation", [{}, {"tilt_deg": 45.0, "elevation_deg": 23.58}])
+@pytest.mark.parametrize(
+    "orientation",
+    [{}, {"tilt_deg": 45.0, "elevation_deg": 23.58}, {"tilt_deg": -45.0, "elevation_deg": 23.58}],
+)
 def test_rings_are_centred_on_the_sphere_in_an_odd_cell(orientation):  # feature 004, R-02
     # In an odd cell the sphere's centre is cell // 2 from the corner (half a pixel off the middle);
     # the rings must share it, so their outline is symmetric under a half turn about that point.

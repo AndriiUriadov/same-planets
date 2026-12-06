@@ -54,9 +54,10 @@ class ViewConfig:
     ring_inner: float = 1.05
     ring_outer: float = 1.35
     ring_brightness: float = 0.92
-    # Saturn's orientation (feature 004: FR-001, FR-003)
-    saturn_tilt_deg: float = 45.0
-    """Saturn's axis and rings turned counter-clockwise in the screen plane, degrees."""
+    # Saturn's orientation (feature 004: FR-001, FR-003; feature 006: FR-005)
+    saturn_tilt_deg: float = -45.0
+    """Saturn's axis and rings turned in the screen plane, degrees counter-clockwise; negative: the
+    upper end of the axis to the right, like the other planets (a game tilt, not the real 26.7)."""
     saturn_ring_openness: float = 0.4
     """Minor / major axis of the rings' ellipse; Saturn is seen from asin(0.4) = 23.58 deg above."""
     # Soft glow around the spheres of the hovered group, drawn under them (feature 003, FR-006)

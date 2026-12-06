@@ -191,7 +191,7 @@ def test_neighbouring_saturns_do_not_overlap(renderer, size, ring):  # FR-003, e
     assert np.array_equal(both[rest], empty[rest])
 
 
-DIAGONAL = Cell(5, 6)  # upper right of CELL: where its rings point (feature 004)
+DIAGONAL = Cell(3, 6)  # upper left of CELL: where its rings point (feature 006)
 
 
 @pytest.mark.parametrize("ring", RINGS)
