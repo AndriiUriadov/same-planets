@@ -42,6 +42,25 @@ def test_status_line_fits_with_the_worst_numbers(fonts, size, language):  # SC-0
     assert font.get_linesize() <= layout.status_text.h
 
 
+WIDTHS = range(457, 2401)  # every window width, the height in proportion (feature 005: FR-011)
+LONGEST = [(0, 9604, 100), (99999, 9604, 99)]  # no score before the first move; 99999 with a margin
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_hovering_never_changes_the_status_text_size(fonts, language):
+    """Group points never shrink the status text at any window width (feature 008: FR-003,
+    SC-003); "99999 with 100 planets left" cannot happen and is not checked."""
+    for w in WIDTHS:
+        layout = compute_layout((w, round(w * 736 / 690)))
+        area = layout.status_text
+        _, plain = fit_line(fonts, status_line(language, 0, None, 100), area.w, layout.font_px)
+        for score, points, remaining in LONGEST:
+            line = status_line(language, score, points, remaining)
+            font, size = fit_line(fonts, line, area.w, layout.font_px)
+            assert size == plain, (w, score, points, remaining)
+            assert font.size(line)[0] <= area.w, (w, score, points, remaining)
+
+
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("language", list(Language))
 def test_status_line_without_a_group_shows_a_dash(size, language):

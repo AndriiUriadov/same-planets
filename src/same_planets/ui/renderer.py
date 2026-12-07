@@ -60,13 +60,14 @@ def hint_size(size: int) -> int:
 
 
 def status_line(language: Language, score: int, potential: int | None, remaining: int) -> str:
-    """The status bar: score, points for the hovered group (a dash without one), planets left."""
+    """The status bar: score, planets left and, last, points for the hovered group (a dash without
+    one), so that hovering moves nothing before them (feature 008)."""
     points = NO_GROUP if potential is None else str(potential)
     return STATUS_SEPARATOR.join(
         [
             f"{text(language, 'score')}: {score}",
-            f"{text(language, 'potential')}: {points}",
             f"{text(language, 'remaining')}: {remaining}",
+            f"{text(language, 'potential')}: {points}",
         ]
     )
 
