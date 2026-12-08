@@ -3,13 +3,18 @@ name = "same-planets"
 version = "0.7.1"
 description = "Same GNOME-style puzzle with the eight planets of the Solar System that spin as 3D spheres"
 readme = "README.md"
+authors = [{ name = "Andrii Uriadov" }]
 license = "MIT"
 license-files = ["LICENSE"]
+keywords = ["game", "puzzle", "pygame", "numpy", "education", "spec-driven-development"]
 requires-python = ">=3.12"
 dependencies = [
     "pygame-ce>=2.5,<3",
     "numpy>=2,<3",
 ]
+
+[project.urls]
+Repository = "https://github.com/AndriiUriadov/same-planets"
 
 [project.scripts]
 same-planets = "same_planets.app:main"
