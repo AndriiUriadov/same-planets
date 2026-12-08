@@ -11,6 +11,8 @@ planets above it fall down, and empty columns shift to the left.
 Hover over a group and its planets spin as 3D spheres about their real tilted axes (see "Planet
 rotation") and show how many points the move will give.
 
+![Hovering a group of Earths makes them spin; a click removes the group and the planets above fall](docs/demo.webp)
+
 - A group of N planets gives (N − 2)² points; clearing the whole board gives a one-time bonus
   of 1000.
 - The game is won when the board is empty and ends when no groups are left.
