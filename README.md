@@ -1,174 +1,168 @@
 # Same Planets
 
-> Демонстраційний проєкт авторського навчального курсу «Драматична пайтонологія».
-> Автор курсу й гри — Andrii Uriadov. Гру зроблено за специфікаціями (Spec-Driven Development) —
-> див. розділ «Як створювалася гра».
+> A demo project for the author's training course *Dramatic Pythonology*
+> («Драматична пайтонологія»). Course and game by Andrii Uriadov. The game was built with
+> Spec-Driven Development — see "How the game was made".
 
-Настільна гра-головоломка на кшталт Same GNOME: поле 10 × 10 заповнене планетами Сонячної
-системи — від трьох до восьми видів на вибір гравця (за замовчуванням п'ять). Клацніть по групі
-однакових сусідніх планет (по вертикалі чи горизонталі, щонайменше дві) — група зникне, планети
-над нею впадуть, порожні стовпці зсунуться ліворуч.
-Наведіть курсор на групу — її планети обертаються як тривимірні кулі навколо своїх справжніх
-нахилених осей (розділ «Обертання планет») і показують, скільки балів дасть хід.
+A desktop puzzle game in the spirit of Same GNOME: a 10 × 10 board is filled with planets of the
+Solar System — three to eight types, chosen by the player (five by default). Click a group of
+identical adjacent planets (vertically or horizontally, at least two) — the group disappears, the
+planets above it fall down, and empty columns shift to the left.
+Hover over a group and its planets spin as 3D spheres about their real tilted axes (see "Planet
+rotation") and show how many points the move will give.
 
-- Бали за групу з N планет: (N − 2)²; за повне очищення поля — одноразовий бонус 1000.
-- Партія закінчується перемогою, коли поле порожнє, або завершується, коли груп не лишилося.
-- **Кількість видів планет** — від 3 до 8; беруться перші від Сонця (3 — Меркурій, Венера,
-  Земля; 5, за замовчуванням, — до Юпітера; 8 — усі). Сатурн із нахиленими кільцями з'являється
-  від 6 видів (`--planets 6` або кнопка «6» у меню). Поле однозначно визначає пара «seed +
-  кількість видів».
-- **Не кожне поле можна очистити повністю.** За 8 видів повне очищення практично неможливе;
-  за 5 видів комп'ютерний пошук очистив 95 % полів генератора гри, за 6 — 37 %
-  (`tools/clearability.py`). Знайти розв'язок непросто: випадкова гра не очищує поле вже з 4
-  видів.
+- A group of N planets gives (N − 2)² points; clearing the whole board gives a one-time bonus
+  of 1000.
+- The game is won when the board is empty and ends when no groups are left.
+- **Number of planet types** — 3 to 8; the planets closest to the Sun are used (3 — Mercury,
+  Venus, Earth; 5, the default, — up to Jupiter; 8 — all of them). Saturn with its tilted rings
+  appears from 6 types (`--planets 6` or the "6" button in the menu). A board is fully defined by
+  the pair "seed + number of types".
+- **Not every board can be cleared completely.** With 8 types a full clear is practically
+  impossible; with 5 types a computer search cleared 95 % of the game's generated boards, with
+  6 — 37 % (`tools/clearability.py`). Finding a solution is not easy: from 4 types up, random
+  play does not clear the board.
 
-## Вимоги
+## Requirements
 
-- Python 3.12 або новіший.
+- Python 3.12 or newer.
 - [uv](https://docs.astral.sh/uv/).
-- Мережа потрібна лише для встановлення залежностей; гра працює без неї.
+- Network access is needed only to install dependencies; the game works offline.
 
-## Встановлення
+## Installation
 
 ```bash
 uv sync
 ```
 
-## Запуск
+## Running
 
 ```bash
 uv run same-planets
-uv run same-planets --seed 42          # відтворюване поле для seed 0 … 4294967295
-uv run same-planets --planets 4        # кількість видів планет 3 … 8 (типово 5)
-uv run same-planets --seed 42 --planets 8   # поле версії 0.1.0 для seed 42
-uv run same-planets --fps-report       # після виходу друкує статистику плавності
-uv run same-planets --quality low      # примусовий рівень якості: low, medium, high
+uv run same-planets --seed 42          # reproducible board for seed 0 … 4294967295
+uv run same-planets --planets 4        # number of planet types 3 … 8 (default 5)
+uv run same-planets --seed 42 --planets 8   # the version 0.1.0 board for seed 42
+uv run same-planets --fps-report       # prints smoothness statistics on exit
+uv run same-planets --quality low      # force a quality level: low, medium, high
 uv run same-planets --version
-python -m same_planets                 # те саме, якщо середовище активоване
+python -m same_planets                 # the same, with the environment activated
 ```
 
-Без `--quality` гра під час запуску за кілька мілісекунд вимірює швидкодію комп'ютера й обирає
-рівень якості зображення сама. Рівень впливає лише на плавність і деталізацію, а не на швидкість
-обертання чи правила.
+Without `--quality` the game measures the computer's speed in a few milliseconds at startup and
+picks the image quality level itself. The level affects only smoothness and detail, not the
+rotation speed or the rules.
 
-## Керування
+## Controls
 
-У вікні — поле й рядок статусу під ним: рахунок, кількість планет, що залишилися, бали за
-наведену групу, і кнопка меню ☰. Решта — у меню, яке відкривається поверх поля.
+The window shows the board and the status bar below it: score, planets left, points for the
+hovered group, and the ☰ menu button. Everything else is in the menu, which opens over the board.
+The interface starts in Ukrainian; switch to English in the menu.
 
-| Дія | Результат |
-|-----|-----------|
-| Курсор на групі | планети групи обертаються, підсвічуються, у рядку статусу — бали за хід |
-| Лівий клік по групі | хід |
-| ☰ або Esc | відкрити або закрити меню; клік поза меню теж закриває його |
-| N | нова гра: нове випадкове поле з тією самою кількістю видів |
-| R | повтор: те саме поле з початку, рахунок 0 |
-| Z | скасувати хід: кожне натискання — ще один хід назад, аж до початкового поля; рахунок повертається |
-| Меню: «Нова гра», «Повтор початкового поля» | те саме, що N і R |
-| Меню: «Скасувати хід» | те саме, що Z; приглушений, коли скасовувати нічого |
-| Меню: поле seed, цифри, Enter | нова партія з цим seed |
-| Меню: «Планет на полі», кнопки 3 … 8 | нова партія з тим самим seed і обраною кількістю видів |
-| Меню: «Українська» / «English» | мова інтерфейсу |
-| Кінець партії | у підсумку — кнопки «Нова гра», «Повтор» і «Скасувати» |
-| Зміна розміру вікна | вікно змінюється пропорційно (за замовчуванням 690 × 736, найменше 457 × 487); на macOS пропорції тримаються й під час перетягування |
+| Action | Result |
+|--------|--------|
+| Hover over a group | the group's planets spin and glow; the status bar shows the points for the move |
+| Left-click a group | make the move |
+| ☰ or Esc | open or close the menu; a click outside the menu also closes it |
+| N | new game: a new random board with the same number of types |
+| R | replay: the same board from the start, score 0 |
+| Z | undo: each press takes one more move back, down to the starting board; the score is restored |
+| Menu: "New game", "Replay this board" | the same as N and R |
+| Menu: "Undo move" | the same as Z; dimmed when there is nothing to undo |
+| Menu: seed field, digits, Enter | a new game with this seed |
+| Menu: "Planets on board", buttons 3 … 8 | a new game with the same seed and the chosen number of types |
+| Menu: "Українська" / "English" | interface language |
+| End of game | the summary has "New game", "Replay" and "Undo" buttons |
+| Resizing the window | the window keeps its proportions (690 × 736 by default, 457 × 487 at least); on macOS also while dragging |
 
-Під час анімації ходу кліки й клавіші ігноруються, крім Esc (меню); закрити вікно можна завжди.
+While a move is animating, clicks and keys are ignored except Esc (menu); the window can always
+be closed.
 
-## Обертання планет
+## Planet rotation
 
-Кожна планета обертається навколо своєї осі, нахиленої на справжній кут — нахил осі (обліквітет)
-до перпендикуляра до площини орбіти. Гра вважає, що орбіти всіх планет лежать в одній площині, на
-яку ми дивимося трохи згори (18°); усі осі нахилені в один бік — верхнім кінцем праворуч. Світло
-падає зверху праворуч.
+Each planet spins about its own axis, tilted by the real angle — the axial tilt (obliquity), the
+angle between the axis and the perpendicular to the orbital plane. The game assumes all orbits lie
+in one plane, which we view slightly from above (18°); all axes lean the same way — the top end to
+the right. Light comes from the upper right.
 
-| Планета | Нахил осі | Обертання |
-|---------|-----------|-----------|
-| Меркурій | 0,034° | пряме |
-| Венера | 177,4° | зворотне |
-| Земля | 23,4° | пряме |
-| Марс | 25,2° | пряме |
-| Юпітер | 3,1° | пряме |
-| Сатурн | 26,7° (у грі — 45°) | пряме |
-| Уран | 97,8° | зворотне |
-| Нептун | 28,3° | пряме |
+| Planet | Axial tilt | Rotation |
+|--------|------------|----------|
+| Mercury | 0.034° | prograde |
+| Venus | 177.4° | retrograde |
+| Earth | 23.4° | prograde |
+| Mars | 25.2° | prograde |
+| Jupiter | 3.1° | prograde |
+| Saturn | 26.7° (45° in the game) | prograde |
+| Uranus | 97.8° | retrograde |
+| Neptune | 28.3° | prograde |
 
-- Кут понад 90° означає зворотне обертання. Венера фактично «догори дриґом»: її північний полюс
-  угорі, а обертається вона в інший бік, ніж Земля. Уран лежить на боці: північний полюс ліворуч,
-  поверхня на видимому боці рухається згори вниз.
-- Швидкість обертання ігрова й однакова для всіх планет (оберт за 8 с). Справжні періоди — від
-  10 годин у Юпітера до 243 діб у Венери — не відтворюються, інакше обертання Венери було б
-  непомітним.
-- Сатурн — виняток: його вісь нахилена на 45°, а не на 26,7°, щоб кільця було добре видно.
-- Меркурій і Юпітер стоять майже прямо — їхні нахили справді малі.
+- An angle above 90° means retrograde rotation. Venus is effectively upside down: its north pole
+  is at the top, yet it spins the other way from Earth. Uranus lies on its side: the north pole is
+  on the left, and the surface on the visible side moves from top to bottom.
+- The rotation speed is a game speed, the same for all planets (one turn in 8 s). The real
+  periods — from 10 hours for Jupiter to 243 days for Venus — are not reproduced, otherwise Venus
+  would not visibly turn at all.
+- Saturn is the exception: its axis is tilted by 45° rather than 26.7°, so that the rings are
+  clearly visible.
+- Mercury and Jupiter stand almost upright — their tilts really are small.
 
-Джерело кутів — [NASA Planetary Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/).
+Source of the angles: [NASA Planetary Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/).
 
-## Як створювалася гра
+## How the game was made
 
-Гру зроблено за специфікаціями (Spec-Driven Development, інструмент GitHub Spec Kit). Кожна
-версія проходила той самий шлях:
+The game was built with Spec-Driven Development, using GitHub Spec Kit. Every version went through
+the same steps:
 
-1. **Специфікація** — що змінюється для гравця й навіщо: сценарії, вимоги, критерії успіху.
-2. **План** — як це зробити в коді, які рішення ухвалено й чому.
-3. **Перелік завдань.**
-4. **Реалізація**: спершу тести, потім код; після кожного етапу — усі тести й статичний аналіз.
-5. **Приймання**: перевірка кожного критерію успіху, зокрема виміряна плавність.
+1. **Specification** — what changes for the player and why: scenarios, requirements, success
+   criteria.
+2. **Plan** — how to do it in code, which decisions were made and why.
+3. **Task list.**
+4. **Implementation**: tests first, then code; after each stage, all tests and static analysis.
+5. **Acceptance**: every success criterion is checked, including measured smoothness.
 
-Код не пишеться, доки специфікацію й план не погоджено. Ядро гри (`src/same_planets/core/`) не
-залежить від відображення (`src/same_planets/ui/`) і покрите тестами щонайменше на 95 %.
-Позначки на кшталт `FR-018` у коментарях коду — номери вимог зі специфікацій. Самі документи
-специфікацій у репозиторій не входять.
+No code is written until the specification and the plan are approved. The game core
+(`src/same_planets/core/`) does not depend on the display (`src/same_planets/ui/`) and has at
+least 95 % test coverage. Markers such as `FR-018` in code comments are requirement numbers from
+the specifications. The specification documents themselves are not part of this repository.
 
-Кожна мітка у Git — завершений крок: окрема специфікація, тести й перевірки. Попередню версію
-можна запустити: `git checkout v0.4.0`, потім `uv run same-planets`; повернутися —
-`git checkout main`.
+Each Git tag is a finished step: its own specification, tests and checks. To run an earlier
+version: `git checkout v0.4.0`, then `uv run same-planets`; to return — `git checkout main`.
 
-| Версія | Що додано |
-|--------|-----------|
-| 0.2.0 | гра: поле 10 × 10, планети обертаються як кулі, від 3 до 8 видів планет |
-| 0.3.0 | більші планети, світіння наведеної групи |
-| 0.4.0 | Сатурн із нахиленими кільцями; 5 видів планет за замовчуванням |
-| 0.5.0 | рядок статусу й меню замість бічної панелі; вікно зберігає пропорції |
-| 0.6.0 | справжні нахили осей обертання |
-| 0.7.0 | скасування ходу |
-| 0.7.1 | бали за групу — останні в рядку статусу |
-
-## Перевірки
+## Checks
 
 ```bash
-uv run pytest                                              # усі тести
-uv run pytest --cov=same_planets.core --cov-fail-under=95  # покриття ядра
-uv run ruff check .                                        # статичний аналіз
-uv run ruff format --check .                               # форматування
+uv run pytest                                              # all tests
+uv run pytest --cov=same_planets.core --cov-fail-under=95  # core coverage
+uv run ruff check .                                        # static analysis
+uv run ruff format --check .                               # formatting
 ```
 
-## Допоміжні інструменти
+## Tools
 
 ```bash
-uv run python tools/balance_report.py --games 1000 --planets 6   # баланс: групи, очищення, залишок
-uv run python tools/clearability.py                  # скільки видів планет дає розв'язні поля
-uv run python tools/contact_sheet.py                  # аркуш «8 планет × 8 фаз» у reports/
-uv run python tools/fps_benchmark.py                  # плавність у справжньому вікні
-uv run python tools/fps_benchmark.py --size 1350 1440 # те саме у великому вікні
+uv run python tools/balance_report.py --games 1000 --planets 6   # balance: groups, clears, leftovers
+uv run python tools/clearability.py                  # how many planet types give solvable boards
+uv run python tools/contact_sheet.py                  # "8 planets × 8 phases" sheet in reports/
+uv run python tools/fps_benchmark.py                  # smoothness in a real window
+uv run python tools/fps_benchmark.py --size 1350 1440 # the same in a large window
 uv run python tools/prepare_textures.py --reuse mercury venus earth mars jupiter saturn uranus neptune saturn_ring
 ```
 
-`tools/play_offline.py` грає партію сценарієм для перевірки без мережі.
-`prototypes/sphere_rotation.py` — прототип обертання Землі та Сатурна.
+`tools/play_offline.py` plays a scripted game for an offline check.
+`prototypes/sphere_rotation.py` is a prototype of the Earth and Saturn rotation.
 
-## Ресурси й авторство
+## Assets and credits
 
-Гра й код — Andrii Uriadov.
-Текстури планет — Solar System Scope (<https://www.solarsystemscope.com/textures/>), ліцензія
-CC BY 4.0; зменшено, до карт Сатурна, Урана й Нептуна додано власні ледь помітні деталі.
-Шрифти — DejaVu Sans (ліцензія Bitstream Vera / суспільне надбання). Повний перелік файлів,
-джерел, ліцензій і змін — у [ASSETS.md](ASSETS.md).
+Game and code by Andrii Uriadov.
+Planet textures — Solar System Scope (<https://www.solarsystemscope.com/textures/>), licensed
+under CC BY 4.0; resized, with subtle details of our own added to the Saturn, Uranus and Neptune
+maps. Fonts — DejaVu Sans (Bitstream Vera license / public domain). The full list of files,
+sources, licenses and changes is in [ASSETS.md](ASSETS.md).
 
-## Ліцензія
+## License
 
-Код — [MIT](LICENSE). Текстури планет і шрифти мають власні ліцензії — див. [ASSETS.md](ASSETS.md).
+Code — [MIT](LICENSE). The planet textures and fonts have their own licenses — see
+[ASSETS.md](ASSETS.md).
 
-## Платформи
+## Platforms
 
-Цільові ОС: macOS, Linux, Windows. **Фактично перевірено лише на macOS 27.2.1 (Apple M4 Pro).**
-Linux і Windows не перевірялися.
+Target OS: macOS, Linux, Windows.
